@@ -1,0 +1,305 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		5A0000000000000000000031 /* SprintCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000041 /* SprintCore */; };
+		5A0000000000000000000032 /* PoseKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000042 /* PoseKit */; };
+		5A0000000000000000000033 /* CaptureKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000043 /* CaptureKit */; };
+		5A0000000000000000000034 /* AnalysisKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000044 /* AnalysisKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		5A0000000000000000000001 /* SprintApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SprintApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		5A0000000000000000000002 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5A0000000000000000000012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A0000000000000000000031 /* SprintCore in Frameworks */,
+				5A0000000000000000000032 /* PoseKit in Frameworks */,
+				5A0000000000000000000033 /* CaptureKit in Frameworks */,
+				5A0000000000000000000034 /* AnalysisKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5A0000000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				5A0000000000000000000002 /* App */,
+				5A0000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5A0000000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5A0000000000000000000001 /* SprintApp.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5A0000000000000000000010 /* SprintApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A0000000000000000000061 /* Build configuration list for PBXNativeTarget "SprintApp" */;
+			buildPhases = (
+				5A0000000000000000000011 /* Sources */,
+				5A0000000000000000000012 /* Frameworks */,
+				5A0000000000000000000013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A0000000000000000000002 /* App */,
+			);
+			name = SprintApp;
+			packageProductDependencies = (
+				5A0000000000000000000041 /* SprintCore */,
+				5A0000000000000000000042 /* PoseKit */,
+				5A0000000000000000000043 /* CaptureKit */,
+				5A0000000000000000000044 /* AnalysisKit */,
+			);
+			productName = SprintApp;
+			productReference = 5A0000000000000000000001 /* SprintApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5A0000000000000000000005 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2650;
+				LastUpgradeCheck = 2650;
+				TargetAttributes = {
+					5A0000000000000000000010 = {
+						CreatedOnToolsVersion = 26.5;
+					};
+				};
+			};
+			buildConfigurationList = 5A0000000000000000000060 /* Build configuration list for PBXProject "SprintApp" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5A0000000000000000000003;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5A0000000000000000000051 /* XCLocalSwiftPackageReference "Packages/SprintCore" */,
+				5A0000000000000000000052 /* XCLocalSwiftPackageReference "Packages/PoseKit" */,
+				5A0000000000000000000053 /* XCLocalSwiftPackageReference "Packages/CaptureKit" */,
+				5A0000000000000000000054 /* XCLocalSwiftPackageReference "Packages/AnalysisKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5A0000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5A0000000000000000000010 /* SprintApp */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5A0000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5A0000000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		5A0000000000000000000071 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		5A0000000000000000000072 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		5A0000000000000000000073 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Sprint Analysis";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "The camera records the sprint so the app can time and analyse it. Video stays on this iPhone.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Motion sensors check the phone is level and has not moved on the tripod.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nicplev.sprintanalysis;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5A0000000000000000000074 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Sprint Analysis";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "The camera records the sprint so the app can time and analyse it. Video stays on this iPhone.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Motion sensors check the phone is level and has not moved on the tripod.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nicplev.sprintanalysis;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5A0000000000000000000060 /* Build configuration list for PBXProject "SprintApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0000000000000000000071 /* Debug */,
+				5A0000000000000000000072 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A0000000000000000000061 /* Build configuration list for PBXNativeTarget "SprintApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0000000000000000000073 /* Debug */,
+				5A0000000000000000000074 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		5A0000000000000000000051 /* XCLocalSwiftPackageReference "Packages/SprintCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/SprintCore;
+		};
+		5A0000000000000000000052 /* XCLocalSwiftPackageReference "Packages/PoseKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/PoseKit;
+		};
+		5A0000000000000000000053 /* XCLocalSwiftPackageReference "Packages/CaptureKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CaptureKit;
+		};
+		5A0000000000000000000054 /* XCLocalSwiftPackageReference "Packages/AnalysisKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AnalysisKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5A0000000000000000000041 /* SprintCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SprintCore;
+		};
+		5A0000000000000000000042 /* PoseKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PoseKit;
+		};
+		5A0000000000000000000043 /* CaptureKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CaptureKit;
+		};
+		5A0000000000000000000044 /* AnalysisKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AnalysisKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 5A0000000000000000000005 /* Project object */;
+}

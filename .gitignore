@@ -1,0 +1,22 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Xcode
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+
+# macOS
+.DS_Store
+
+# Python reference tool
+__pycache__/
+*.pyc
+
+# Field recordings are large and stay out of the repo unless added on purpose
+*.mov
+*.mp4

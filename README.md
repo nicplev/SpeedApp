@@ -1,0 +1,64 @@
+# Sprint Analysis + Timer
+
+Native iPhone app. A phone on a tripod records a 20 m acceleration, and the app times it and explains it. Everything runs and stays on the phone.
+
+Read `STATUS.md` first: it says what is built and how far each part has been checked. `docs/PLAN.md` is the build plan as it stands.
+
+## Layout
+
+```
+SprintApp.xcodeproj         The Xcode project
+App/                        SwiftUI app target: models, screens
+  Features/Capture/         New test: calibrate, run, result
+  Features/FieldKit/        Phase 0: plain recording, camera format sheet
+Packages/
+  SprintCore/               The measurement maths. Pure Swift, fully tested
+  PoseKit/                  Pose models behind one protocol (Apple Vision so far)
+  CaptureKit/               Camera, recording, level and bump detection
+  AnalysisKit/              Runs a clip through pose and the core
+Tools/reference/            Python mirror of the core maths
+docs/PLAN.md                Build plan
+```
+
+The rule that keeps this testable: all measurement lives in SprintCore, which knows nothing about cameras, Vision or SwiftUI. The other packages only move frames and numbers in and out of it.
+
+## Open it in Xcode
+
+Needs Xcode 26 and, for the camera, an iPhone on iOS 26.
+
+```
+open SprintApp.xcodeproj
+```
+
+Pick your team under the SprintApp target's Signing and Capabilities, then run. Files added under `App/` join the target on their own; the project does not list them one by one.
+
+In the Simulator there is no camera, so New Test runs on a drawn demo scene. Every screen works, and the times it shows are not measurements.
+
+## Run the core tests
+
+No device needed:
+
+```
+cd Packages/SprintCore
+swift test
+```
+
+## Build from the command line
+
+```
+xcodebuild -project SprintApp.xcodeproj -scheme SprintApp -destination 'generic/platform=iOS Simulator' build
+```
+
+PoseKit and AnalysisKit also build for macOS (`swift build` in either folder), so clips recorded on the phone can be analysed on the Mac.
+
+## Getting clips off the phone
+
+Settings, Field Recording saves each clip as a folder holding `video.mov` and `capture.json` (every frame's timestamp, dropped and repeated frame counts, field of view, exposure, how level the phone was). Copy the folders with Finder, or in the Files app under On My iPhone, Sprint Analysis, FieldClips.
+
+## Check the maths without Swift
+
+```
+python3 Tools/reference/reference.py
+```
+
+This runs the same algorithms in Python against the same synthetic scene the Swift tests use.
