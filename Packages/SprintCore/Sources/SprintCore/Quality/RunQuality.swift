@@ -206,8 +206,11 @@ public enum MetricGroup: String, Sendable, Codable, Hashable, CaseIterable, Metr
     /// Smallest image scale at which the foot is big enough to measure:
     /// about 35 pixels for a 26 cm foot.
     public static let footPixelsPerMetre = 135.0
-    /// Smallest image scale for knee, hip and trunk angles.
-    public static let anglePixelsPerMetre = 70.0
+    /// Smallest image scale for knee, hip and trunk angles: a thigh about
+    /// 40 pixels long, taking a thigh as 0.45 m. This puts a full 20 m view
+    /// at 1080p (about 80 px per metre) in low confidence and at 4K (about
+    /// 160) in the clear, as the plan's table has it.
+    public static let anglePixelsPerMetre = 89.0
 
     public func availability(for run: RunQuality) -> Availability {
         switch self {
@@ -228,6 +231,10 @@ public enum MetricGroup: String, Sendable, Codable, Hashable, CaseIterable, Metr
             }
 
         case .contactAndFlight:
+            let feet: Set<KeypointName> = [.leftAnkle, .rightAnkle]
+            if !feet.isSubset(of: run.keypoints) {
+                return .unavailable(reason: "Needs a pose model that finds the ankles.")
+            }
             if run.frameRate < 119 {
                 return .unavailable(reason: "Needs 120 fps or more.")
             }
@@ -237,6 +244,10 @@ public enum MetricGroup: String, Sendable, Codable, Hashable, CaseIterable, Metr
             return .available
 
         case .jointAngles:
+            let legs: Set<KeypointName> = [.leftHip, .rightHip, .leftKnee, .rightKnee, .leftAnkle, .rightAnkle]
+            if !legs.isSubset(of: run.keypoints) {
+                return .unavailable(reason: "Needs a pose model that finds the hips, knees and ankles.")
+            }
             if run.pixelsPerMetre < Self.anglePixelsPerMetre {
                 return .lowConfidence(reason: "The athlete is small in the frame.")
             }

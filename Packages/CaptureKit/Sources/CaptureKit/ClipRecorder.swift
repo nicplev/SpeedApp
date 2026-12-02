@@ -14,6 +14,10 @@ final class ClipRecorder {
     private var started = false
     private var previousSignature: [UInt8] = []
 
+    /// Ticks per second for timestamps stored in the file. A multiple of
+    /// 240, 120 and 60, so frames at those rates land on whole ticks.
+    static let timeScale: CMTimeScale = 240_000
+
     private(set) var timestamps: [Double] = []
     private(set) var differences: [Double] = []
     /// Frames the writer could not take in time.
@@ -35,6 +39,13 @@ final class ClipRecorder {
         ]
         input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = true
+        // Left alone, the writer stores frame times in 600ths of a second.
+        // A 240 fps frame lasts 2.5 of those, so every timestamp read back
+        // from the file would be rounded by up to 0.8 ms and the gaps would
+        // alternate between 3.3 and 5 ms. Found by the clip test on the Mac.
+        // This time base keeps each timestamp to within about 4 microseconds.
+        input.mediaTimeScale = Self.timeScale
+        writer.movieTimeScale = Self.timeScale
         guard writer.canAdd(input) else {
             throw CaptureError.writerSetupFailed
         }
@@ -76,6 +87,14 @@ final class ClipRecorder {
         input.markAsFinished()
         await writer.finishWriting()
         return writer.status == .completed
+    }
+
+    /// Abandons the file. Used when a recording was armed but no run followed.
+    func cancel() {
+        if started {
+            input.markAsFinished()
+        }
+        writer.cancelWriting()
     }
 
     /// A sparse grid of brightness samples, 32 across by 18 down.

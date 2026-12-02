@@ -176,19 +176,27 @@ struct AthleteDetailView: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(runs) { run in
-                    RunRow(run: run, baseline: baseline)
+                    NavigationLink {
+                        RunDetailView(run: run)
+                    } label: {
+                        RunRow(run: run, baseline: baseline)
+                    }
                         .swipeActions(edge: .leading) {
-                            Button("Set as Baseline", systemImage: "flag") {
-                                athlete.baselineRunID = run.uuid
+                            // A run known to be slower than a sprint is a
+                            // different way of running: not a baseline.
+                            if run.intensityReading?.canBeBaseline ?? true {
+                                Button("Set as Baseline", systemImage: "flag") {
+                                    athlete.baselineRunID = run.uuid
+                                }
+                                .tint(.blue)
                             }
-                            .tint(.blue)
                         }
                 }
             } header: {
                 Text("Runs")
             } footer: {
                 if !runs.isEmpty {
-                    Text("Swipe a run to set it as the baseline. Later runs show their change from it. Until the app's own accuracy has been measured, a change is shown without saying whether it is bigger than measurement noise.")
+                    Text("Swipe a run to set it as the baseline. Later sprints show their change from it. A run under \(Intensity.sprintFloor)% of the athlete's recent best is labelled a stride or tempo run: it cannot be the baseline and is not compared with it. Until the app's own accuracy has been measured, a change is shown without saying whether it is bigger than measurement noise.")
                 }
             }
         }
@@ -212,9 +220,15 @@ private struct RunRow: View {
     let run: Run
     let baseline: Run?
 
+    private var reading: IntensityReading? {
+        run.intensityReading
+    }
+
     private var change: BaselineChange? {
         guard let baseline, baseline.uuid != run.uuid,
-              let from = baseline.split20, let to = run.split20 else {
+              let from = baseline.split20, let to = run.split20,
+              // Only a sprint is compared with the baseline.
+              reading?.canBeBaseline ?? true else {
             return nil
         }
         // The smallest real change comes from the Phase 6 validation. Until
@@ -245,6 +259,12 @@ private struct RunRow: View {
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
+            }
+            if let reading, reading.band != nil {
+                Text(reading.summary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
             if !run.flags.isEmpty {
                 Label("\(run.flags.count) flagged", systemImage: "exclamationmark.triangle")

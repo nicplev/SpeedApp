@@ -120,6 +120,42 @@ public enum LaneCalibration: Sendable, Hashable, Codable {
         }
     }
 
+    /// Where a point on the ground appears in the frame. A single-line
+    /// calibration only knows its own line, so `across` is ignored there.
+    public func groundPixel(along metres: Double, across: Double? = nil) -> Point2D? {
+        switch self {
+        case .line(let calibration):
+            guard let x = calibration.pixelX(atMetres: metres) else {
+                return nil
+            }
+            return Point2D(x: x, y: calibration.groundPixelY(atPixelX: x))
+        case .ground(let calibration):
+            return calibration.pixel(at: GroundPoint(along: metres, across: across ?? defaultAcross))
+        }
+    }
+
+    /// The two ends of a line across the lane at a distance, for drawing the
+    /// split lines over the picture. With both lane lines calibrated it runs
+    /// from one to the other on the ground. With one row it is an upright
+    /// tick, one metre tall, standing on the marker line.
+    public func splitLine(atMetres metres: Double) -> (from: Point2D, to: Point2D)? {
+        switch self {
+        case .line(let calibration):
+            guard let foot = groundPixel(along: metres),
+                  let scale = calibration.pixelsPerMetre(atPixelX: foot.x) else {
+                return nil
+            }
+            return (foot, Point2D(x: foot.x, y: foot.y - scale))
+        case .ground(let calibration):
+            guard let width = laneWidth,
+                  let near = calibration.pixel(at: GroundPoint(along: metres, across: 0)),
+                  let far = calibration.pixel(at: GroundPoint(along: metres, across: width)) else {
+                return nil
+            }
+            return (near, far)
+        }
+    }
+
     /// Horizontal pixel position of a distance down the lane, for drawing
     /// split lines over the video.
     public func pixelX(atMetres metres: Double, across: Double? = nil) -> Double? {

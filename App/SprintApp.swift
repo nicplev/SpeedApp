@@ -36,6 +36,11 @@ struct RootView: View {
                     AthleteListView()
                 }
             }
+            Tab("Runs", systemImage: "stopwatch") {
+                NavigationStack {
+                    RunListView()
+                }
+            }
             Tab("New Test", systemImage: "camera") {
                 NavigationStack {
                     NewTestView()

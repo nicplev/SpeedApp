@@ -1,9 +1,27 @@
+import PoseKit
 import SprintCore
 import SwiftUI
 
 struct SettingsView: View {
+    /// Which pose model analyses the next run. Read by `PoseModelChoice.current`.
+    @AppStorage(PoseModelChoice.defaultsKey) private var poseModel = PoseModelChoice.appleVision
+
     var body: some View {
         List {
+            Section {
+                Picker("Pose model", selection: $poseModel) {
+                    ForEach(PoseModelChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                if let modelID = poseModel.modelID {
+                    LabeledContent("Stored with each run as", value: modelID)
+                }
+            } header: {
+                Text("Analysis")
+            } footer: {
+                Text(poseModelNote)
+            }
             Section("How the numbers are made") {
                 NavigationLink("PSR Formula") {
                     FormulaView()
@@ -35,6 +53,13 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+    }
+
+    private var poseModelNote: String {
+        if poseModel.isInstalled {
+            return "The pose model finds the athlete's joints in each frame. Every run records which model measured it, so the same test run under each can be compared in Runs. Saved runs are not re-measured when this changes."
+        }
+        return "No YOLO model is built into this copy of the app, so a run cannot be analysed with it. Add an exported yolo…-pose.mlpackage to App/Resources and build again, or choose Apple Vision."
     }
 }
 

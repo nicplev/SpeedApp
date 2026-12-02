@@ -211,6 +211,19 @@ enum RunFiles {
         folder.appendingPathComponent("pose.json")
     }
 
+    /// Start, splits, speed curve and recording quality, as last analysed.
+    static func result(in folder: URL) -> URL {
+        folder.appendingPathComponent("result.json")
+    }
+
+    /// Removes a run's files. Call when the run's record is deleted.
+    static func remove(named name: String?) {
+        guard let name, let folder = try? folder(named: name) else {
+            return
+        }
+        try? FileManager.default.removeItem(at: folder)
+    }
+
     /// The tapped calibration markers, so a run can be re-calibrated later.
     static func marks(in folder: URL) -> URL {
         folder.appendingPathComponent("marks.json")

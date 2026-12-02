@@ -180,6 +180,17 @@ struct QualityTests {
         let speed = RunQuality(frameRate: 240, pixelsPerMetre: 76, keypoints: footJoints, calibration: .ground)
         #expect(MetricGroup.contactAndFlight.availability(for: speed) == .available)
         #expect(MetricGroup.ankleAndFoot.availability(for: speed) == .unavailable(reason: "Needs 4K or Foot Focus."))
+        // A full 20 m view at 1080p: angles are reported, at low confidence.
+        #expect(MetricGroup.jointAngles.availability(for: speed).isReported)
+        #expect(MetricGroup.jointAngles.availability(for: speed) != .available)
+        #expect(MetricGroup.jointAngles.availability(for: detail) == .available)
+
+        // A track with only a hip, as the timing demo has, supports timing
+        // and nothing that needs the legs.
+        let hipOnly = RunQuality(frameRate: 240, pixelsPerMetre: 151, keypoints: [.midHip], calibration: .ground)
+        #expect(MetricGroup.splitTimes.availability(for: hipOnly) == .available)
+        #expect(!MetricGroup.jointAngles.availability(for: hipOnly).isReported)
+        #expect(!MetricGroup.contactAndFlight.availability(for: hipOnly).isReported)
 
         let visionOnly = RunQuality(frameRate: 120, pixelsPerMetre: 151, keypoints: visionJoints, calibration: .ground)
         #expect(!MetricGroup.ankleAndFoot.availability(for: visionOnly).isReported)

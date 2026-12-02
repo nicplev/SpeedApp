@@ -24,6 +24,22 @@
 | 9 | Exposure and focus lock for each recording and are released after it. | The first build locked them once and left them locked, so a second run under changed light would have been recorded at the first run's exposure. |
 | 10 | The Xcode project is committed and XcodeGen is dropped. The project uses a synchronised folder, so a new file under `App/` joins the target without editing the project. | One less tool to install. |
 
+## Second pass, 3 December
+
+Built and tested since the first build, all without a phone:
+
+| # | Change | Why |
+|---|---|---|
+| 11 | The recorder sets its own time base for the video file. | A test that writes a real clip on the Mac and reads it back found the default writer rounding every frame timestamp to 1/600 s: up to 0.8 ms out per frame at 240 fps, with gaps alternating between 3.3 and 5 ms. Timing is built on those gaps. |
+| 12 | The clip-to-time path is tested end to end on the Mac: a written video of the model sprint, a stand-in pose model, the real reader and pipeline. | The plan's "times come from frame timestamps, never frame counts" is now something a test proves, including with frames missing. |
+| 13 | Ready and auto-stop are built: a tested rule in the core (`RunMonitor`), a live look at about 15 frames a second, and the Record button kept as a fallback. | Phase 1 item. The rule only decides when to record; the start is still found afterwards in the clip. |
+| 14 | The pose model is never shown the whole frame. It looks in the start zone until the athlete is found, then in a crop that follows them. | The plan's pixel-density risk: an athlete in a 24 m view is tiny once a pose model has shrunk the frame to its own input size. |
+| 15 | The fitted 0, 5, 10, 15 and 20 m lines are drawn back over the calibration picture and the run screen. A framing check warns when the start or finish is too near the edge of the frame. | The quickest check that a calibration is right is seeing its lines land on the markers. |
+| 16 | A run is stored as a folder (video, capture record, markers, pose track, result) plus a database record, and its report can be reopened from the new Runs tab. Unsaved runs are deleted; failed clips are kept for inspection. | Store raw before derived. Guest runs previously had nowhere to appear, and discarded clips were left on disk. |
+| 17 | The calibration is reused for the next test while the phone has not moved. The motion sensors keep watching with the camera off; a trip to the background ends the reuse. | Phase 1 item. The app cannot watch the sensors from the background, so it does not pretend to. |
+| 18 | `Tools/sprintbench` runs the app's analysis from the terminal: clip facts, still export, pose track, timing. | The bake-off and every regression after it. |
+| 19 | The result shows a speed curve with the split crossings marked. | First part of Phase 3, built early because the data was already there. |
+
 ## Found in review, still to confirm on a phone
 
 1. **Apple Vision coordinates.** The pose code assumes joints come back relative to the crop region and converts them to full-frame pixels. The first field clip settles it, on the Mac.
@@ -31,6 +47,8 @@
 3. **Upright picture with the USB port on the right.** If the preview is upside down, change 2 has the direction backwards. A one-line fix.
 4. **4K at 120 fps as plain 8-bit video.** The format picker prefers 8-bit and falls back to whatever the phone offers. Camera Formats shows what is there.
 5. **Clips in the Files app.** File sharing is switched on; check that FieldClips appears under On My iPhone.
+6. **Ready and auto-stop.** Whether Apple Vision finds the athlete in the start-zone crop, a few times a second, at 17 m. If the yellow dot on the run screen sits on the athlete's hip, it is working. If not, switch Automatic off and use Record; Phase 0 clips will show what the live look needs.
+7. **Timestamps in a real recording.** `sprintbench info` on the first clip compares the recorder's own timestamps with the file's. The worst difference should be a few microseconds.
 
 ## Lane discipline: what to do about it
 
@@ -60,7 +78,7 @@ Then, on the Mac: run Apple Vision on the clips, check where its hip point sits,
 | Phase | State | Exit check |
 |---|---|---|
 | 0. Spike and bake-off | Capture tool built. Needs the filming session, then the model comparison on the Mac | Pose model chosen. Profile and camera distance chosen. Processing time per run measured. Draft thresholds set from clips |
-| 1. Capture, calibration, timing | Core maths tested. Calibration screen and flow run in the Simulator. Camera path unproven. Not built: Ready detection and auto-stop, a Reuse Calibration button, the framing check screen, saving the test session record | 20 m time on ten runs within 0.03 s of frame-by-frame manual timing |
+| 1. Capture, calibration, timing | Everything in the plan's Phase 1 list is built. Core, clip pipeline and live path tested on the Mac; whole flow runs in the Simulator. Camera path unproven | 20 m time on ten runs within 0.03 s of frame-by-frame manual timing |
 | 2. Step events | Step table and metrics written and tested. Contact detector not started; it needs Phase 0 clips | Touchdown and toe-off within two frames of hand labels on 90% of steps |
 | 3 to 6 | As in the original plan | As in the original plan |
 
@@ -68,9 +86,11 @@ Then, on the Mac: run Apple Vision on the clips, check where its hip point sits,
 
 1. Run the app on the phone. Fix whatever the five points above turn up.
 2. Phase 0 filming, as listed.
-3. A command-line tool on the Mac (`sprintbench`) that turns a clip into a pose track and a timing result, so the bake-off and later regressions run from the terminal.
-4. Finish Phase 1: Ready detection and auto-stop from a light live monitor, Reuse Calibration, the framing check with the distance the lens needs, the session record, and analysing a saved field clip inside the app (calibrate on a frame of the clip).
-5. Phase 1 exit check against manual timing.
+3. On the Mac, with the clips: `sprintbench info` and `pose` on each, check where the Vision hip point sits, set the draft thresholds, hand-label touchdown and toe-off on three clips.
+4. Add MediaPipe and RTMPose behind `PoseEstimator` and compare them on heel and toe error. Choose the model.
+5. Analyse a saved field clip inside the app (calibrate on a frame of the clip), so Phase 0 clips can be re-run on the phone.
+6. Phase 1 exit check against manual timing.
+7. Phase 2: the contact detector, built against the hand labels.
 
 ## Decisions
 

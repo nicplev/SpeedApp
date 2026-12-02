@@ -9,6 +9,12 @@ struct ImageMarker: Equatable {
     var label: String
 }
 
+/// A line drawn on the calibration still, between two image pixels.
+struct ImageLine: Equatable {
+    var from: CGPoint
+    var to: CGPoint
+}
+
 /// A still image the coach can pinch into and tap, with taps reported in
 /// image pixels.
 ///
@@ -19,6 +25,8 @@ struct ImageMarker: Equatable {
 struct ZoomableImage: UIViewRepresentable {
     let image: CGImage
     let markers: [ImageMarker]
+    /// Drawn under the markers: the fitted split lines, once there is a fit.
+    var lines: [ImageLine] = []
     /// Bumped by the parent to return to the whole picture.
     var resetToken: Int = 0
     let onTap: (CGPoint) -> Void
@@ -32,6 +40,7 @@ struct ZoomableImage: UIViewRepresentable {
         view.configure(coordinator: context.coordinator)
         view.setImage(image)
         view.setMarkers(markers)
+        view.setLines(lines)
         context.coordinator.lastReset = resetToken
         return view
     }
@@ -40,6 +49,7 @@ struct ZoomableImage: UIViewRepresentable {
         context.coordinator.onTap = onTap
         view.setImage(image)
         view.setMarkers(markers)
+        view.setLines(lines)
         if context.coordinator.lastReset != resetToken {
             context.coordinator.lastReset = resetToken
             view.zoomOut(animated: true)
@@ -61,6 +71,8 @@ final class ZoomContainer: UIView, UIScrollViewDelegate {
     private let imageView = UIImageView()
     private var markerViews: [UIView] = []
     private var markers: [ImageMarker] = []
+    private var lines: [ImageLine] = []
+    private let lineLayer = CAShapeLayer()
     private var currentImage: CGImage?
     private var laidOutSize: CGSize = .zero
     private weak var coordinator: ZoomableImage.Coordinator?
@@ -84,6 +96,10 @@ final class ZoomContainer: UIView, UIScrollViewDelegate {
         // Show real pixels when zoomed in, not a smoothed blur.
         imageView.layer.magnificationFilter = .nearest
         scrollView.addSubview(imageView)
+
+        lineLayer.fillColor = UIColor.clear.cgColor
+        lineLayer.strokeColor = UIColor.systemGreen.cgColor
+        imageView.layer.addSublayer(lineLayer)
 
         // A single tap only. A double-tap-to-zoom gesture would hold every
         // tap back for a third of a second while it waited to see whether a
@@ -112,6 +128,14 @@ final class ZoomContainer: UIView, UIScrollViewDelegate {
         }
         markers = newMarkers
         rebuildMarkers()
+    }
+
+    func setLines(_ newLines: [ImageLine]) {
+        guard newLines != lines else {
+            return
+        }
+        lines = newLines
+        positionMarkers()
     }
 
     func zoomOut(animated: Bool) {
@@ -202,6 +226,25 @@ final class ZoomContainer: UIView, UIScrollViewDelegate {
             view.center = CGPoint(x: marker.pixel.x * scale, y: marker.pixel.y * scale)
             view.transform = CGAffineTransform(scaleX: 1 / zoom, y: 1 / zoom)
         }
+
+        // Lines stay hair-thin on screen at every zoom, and reach a little
+        // past each lane line so they can be seen at a glance.
+        let path = UIBezierPath()
+        for line in lines {
+            let from = CGPoint(x: line.from.x * scale, y: line.from.y * scale)
+            let to = CGPoint(x: line.to.x * scale, y: line.to.y * scale)
+            let reach = 10 / zoom
+            let length = max(hypot(to.x - from.x, to.y - from.y), 0.001)
+            let unit = CGPoint(x: (to.x - from.x) / length, y: (to.y - from.y) / length)
+            path.move(to: CGPoint(x: from.x - unit.x * reach, y: from.y - unit.y * reach))
+            path.addLine(to: CGPoint(x: to.x + unit.x * reach, y: to.y + unit.y * reach))
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        lineLayer.frame = imageView.bounds
+        lineLayer.path = path.cgPath
+        lineLayer.lineWidth = 1.5 / zoom
+        CATransaction.commit()
     }
 }
 
