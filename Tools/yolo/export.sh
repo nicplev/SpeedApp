@@ -17,8 +17,8 @@
 # fine. An app given to others with the model inside needs their Enterprise
 # licence. Take the file out of App/Resources to build without it.
 #
-# Not yet run. If the export fails inside coremltools, a known cause is
-# coremltools 9 with numpy 2: add `--with "coremltools==8.1" --with "numpy<2"`.
+# numpy is held below 2: with numpy 2, coremltools 9.0 fails the export with
+# "only 0-dimensional arrays can be converted to Python scalars".
 set -eu
 
 model="${1:-yolo26s-pose}"
@@ -28,7 +28,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 cd "$work"
-uvx --python 3.12 --from ultralytics --with coremltools \
+uvx --python 3.12 --from ultralytics --with coremltools --with "numpy<2" \
     yolo export model="$model.pt" format=coreml imgsz=640
 
 if [ ! -d "$model.mlpackage" ]; then

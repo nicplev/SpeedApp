@@ -21,8 +21,9 @@ import SprintCore
 /// fine. An app sold or given to others with one inside needs their
 /// Enterprise licence.
 ///
-/// Compiled and tested on the Mac for decoding and cropping. Not yet run with
-/// a real model file.
+/// Run on the Mac with `yolo26s-pose`: its points land within about a pixel
+/// of Ultralytics' own, at about 10 ms a frame on an M4 Pro. Not yet run on a
+/// phone.
 public final class YOLOPoseEstimator: PoseEstimator, @unchecked Sendable {
     public let id: String
     public let keypoints: Set<KeypointName>
@@ -89,12 +90,12 @@ public final class YOLOPoseEstimator: PoseEstimator, @unchecked Sendable {
             guard let array = output.featureValue(for: name)?.multiArrayValue else {
                 continue
             }
-            let values = MLShapedArray<Float>(converting: array)
-            shapes.append(values.shape)
+            let (scalars, shape) = Self.numbers(in: array)
+            shapes.append(shape)
             do {
                 let person = try YOLOPoseDecoder.bestPerson(
-                    scalars: values.scalars,
-                    shape: values.shape,
+                    scalars: scalars,
+                    shape: shape,
                     pointCount: layout.points.count,
                     inputWidth: letterbox.inputWidth,
                     inputHeight: letterbox.inputHeight,
@@ -112,6 +113,31 @@ public final class YOLOPoseEstimator: PoseEstimator, @unchecked Sendable {
             }
         }
         throw YOLOPoseError.unexpectedOutput(shapes: shapes, points: layout.points.count)
+    }
+}
+
+extension YOLOPoseEstimator {
+    /// A model output as plain numbers, in row order.
+    ///
+    /// The usual case, 32-bit numbers stored without gaps, is copied
+    /// straight out. Core ML's own converter handles anything else, but it
+    /// is slow enough to matter on every frame: 20 ms here against 0.1 ms.
+    static func numbers(in array: MLMultiArray) -> (scalars: [Float], shape: [Int]) {
+        let shape = array.shape.map { $0.intValue }
+        var packed = array.dataType == .float32
+        var step = 1
+        for (size, stride) in zip(shape, array.strides.map { $0.intValue }).reversed() {
+            packed = packed && stride == step
+            step *= size
+        }
+        if packed {
+            let scalars = array.withUnsafeBufferPointer(ofType: Float.self) { Array($0.prefix(step)) }
+            if scalars.count == step {
+                return (scalars, shape)
+            }
+        }
+        let converted = MLShapedArray<Float>(converting: array)
+        return (converted.scalars, converted.shape)
     }
 }
 

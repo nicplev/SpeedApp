@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreImage
+import CoreML
 import CoreVideo
 import Foundation
 import SprintCore
@@ -247,6 +248,29 @@ struct YOLOPoseTests {
         await #expect(throws: (any Error).self) {
             try await estimator.prepare()
         }
+    }
+
+    @Test("A model output is read the same by the fast path and the slow one")
+    func outputNumbers() throws {
+        // 32-bit and packed: copied straight out.
+        let fast = try MLMultiArray(shape: [1, 3, 4], dataType: .float32)
+        for index in 0..<12 {
+            fast[index] = NSNumber(value: Float(index) * 1.5)
+        }
+        let read = YOLOPoseEstimator.numbers(in: fast)
+        #expect(read.shape == [1, 3, 4])
+        #expect(read.scalars == (0..<12).map { Float($0) * 1.5 })
+        // [0, 2, 1] is row 2, column 1.
+        #expect(read.scalars[2 * 4 + 1] == fast[[0, 2, 1] as [NSNumber]].floatValue)
+
+        // Anything else goes through Core ML's converter.
+        let slow = try MLMultiArray(shape: [3, 4], dataType: .double)
+        for index in 0..<12 {
+            slow[index] = NSNumber(value: Double(index) * 1.5)
+        }
+        let converted = YOLOPoseEstimator.numbers(in: slow)
+        #expect(converted.shape == [3, 4])
+        #expect(converted.scalars == read.scalars)
     }
 
     // MARK: - Helpers
