@@ -53,13 +53,50 @@ public struct TimingPipeline: Sendable {
         captureFlags: Set<RunFlag> = [],
         progress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> PipelineOutput {
+        let track = try await self.track(
+            clip: url,
+            pixelsPerMetre: { calibration.pixelsPerMetre(atPixelX: $0) },
+            startZone: { AthleteRegion.startZone(calibration: calibration, imageWidth: $0, imageHeight: $1) },
+            progress: progress
+        )
+        return try Self.measure(
+            track: track,
+            keypoints: estimator.keypoints,
+            calibration: calibration,
+            phoneMoved: phoneMoved,
+            repeatedFrames: repeatedFrames,
+            captureFlags: captureFlags,
+            configuration: configuration
+        )
+    }
+
+    /// The pose step on its own: clip in, pose track out. Needs no
+    /// calibration, so a plain field clip can be tracked before anyone has
+    /// tapped a marker.
+    ///
+    /// - Parameter pixelsPerMetre: image scale at a pixel x, used to size the
+    ///   crop around the athlete. Where it returns nil, the frame is taken to
+    ///   be 24 m wide.
+    /// - Parameter startZone: where to look until the athlete has been found
+    ///   for the first time, given the frame's width and height. Nil means
+    ///   the whole frame.
+    public func track(
+        clip url: URL,
+        pixelsPerMetre: (Double) -> Double? = { _ in nil },
+        startZone: (Int, Int) -> CGRect? = { _, _ in nil },
+        progress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> PoseTrack {
         let reader = ClipReader(url: url)
         let info = try await reader.info()
         let fullFrame = CGRect(x: 0, y: 0, width: info.width, height: info.height)
 
         var frames: [PoseFrame] = []
         var firstTime: Double?
-        var region = fullFrame
+        // Until the athlete has been seen once, look where they set up. A
+        // pose model shown the whole 24 m frame sees a very small athlete.
+        let searchRegion = startZone(info.width, info.height) ?? fullFrame
+        var region = searchRegion
+        var everFound = false
         var previousHip: Keypoint?
 
         try await reader.forEachFrame { buffer, time in
@@ -76,7 +113,7 @@ public struct TimingPipeline: Sendable {
                 if let last = previousHip {
                     centreX += hip.position.x - last.position.x
                 }
-                let scale = calibration.pixelsPerMetre(atPixelX: hip.position.x) ?? Double(info.width) / 24
+                let scale = pixelsPerMetre(hip.position.x) ?? Double(info.width) / 24
                 let half = cropHalfSize * scale
                 region = CGRect(
                     x: centreX - half,
@@ -88,8 +125,10 @@ public struct TimingPipeline: Sendable {
                     region = fullFrame
                 }
                 previousHip = hip
+                everFound = true
             } else {
-                region = fullFrame
+                // Lost mid-run: the athlete could be anywhere along the lane.
+                region = everFound ? fullFrame : searchRegion
                 previousHip = nil
             }
 
@@ -98,20 +137,11 @@ public struct TimingPipeline: Sendable {
             }
         }
 
-        let track = PoseTrack(
+        return PoseTrack(
             estimatorID: estimator.id,
             imageWidth: info.width,
             imageHeight: info.height,
             frames: frames
-        )
-        return try Self.measure(
-            track: track,
-            keypoints: estimator.keypoints,
-            calibration: calibration,
-            phoneMoved: phoneMoved,
-            repeatedFrames: repeatedFrames,
-            captureFlags: captureFlags,
-            configuration: configuration
         )
     }
 

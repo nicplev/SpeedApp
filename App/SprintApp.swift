@@ -9,7 +9,7 @@ struct SprintApp: App {
     init() {
         do {
             container = try ModelContainer(
-                for: Schema(versionedSchema: SchemaV1.self),
+                for: Schema(versionedSchema: SchemaV2.self),
                 migrationPlan: SprintMigrationPlan.self,
                 configurations: [ModelConfiguration()]
             )
@@ -34,6 +34,11 @@ struct RootView: View {
             Tab("Athletes", systemImage: "person.2") {
                 NavigationStack {
                     AthleteListView()
+                }
+            }
+            Tab("Runs", systemImage: "stopwatch") {
+                NavigationStack {
+                    RunListView()
                 }
             }
             Tab("New Test", systemImage: "camera") {

@@ -34,9 +34,27 @@ struct NewTestView: View {
 private struct SetupForm: View {
     @Bindable var model: CaptureModel
     let athletes: [Athlete]
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Form {
+            if model.calibration != nil {
+                Section {
+                    if model.canReuseCalibration {
+                        Button("Start with Last Calibration", systemImage: "scope") {
+                            model.beginWithLastCalibration()
+                        }
+                    } else {
+                        Label("The phone has moved since it was calibrated. Calibrate again.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
+                } footer: {
+                    if model.canReuseCalibration, let time = model.calibratedAt {
+                        Text("Calibrated at \(time.formatted(date: .omitted, time: .shortened)). The phone has not moved since, so the same markers still apply.")
+                    }
+                }
+            }
+
             Section("Athlete") {
                 Picker("Athlete", selection: $model.athlete) {
                     Text("Guest").tag(Athlete?.none)
@@ -71,7 +89,7 @@ private struct SetupForm: View {
 
             Section {
                 LabeledContent("Test", value: "20 m acceleration")
-                Picker("Surface", selection: $model.laneWidth) {
+                Picker("Lane", selection: $model.laneWidth) {
                     Text("Track, 1.22 m lane").tag(CalibrationLayout.trackLaneWidth)
                     Text("Grass, 1.2 m lane").tag(CalibrationLayout.grassLaneWidth)
                 }
@@ -80,11 +98,32 @@ private struct SetupForm: View {
             } footer: {
                 Text("Put flat markers at 0, 5, 10, 15 and 20 m on the near lane line, and at 0, 10 and 20 m on the far lane line. The athlete runs between the two lines. Mount the phone in landscape with its USB port on the right, level, facing the 10 m mark.")
             }
+            .onChange(of: model.laneWidth) { _, width in
+                // The lane says what the surface is; it can still be changed below.
+                model.conditions.surface = width == CalibrationLayout.grassLaneWidth ? .grass : .track
+            }
+
+            Section {
+                ConditionsPickers(conditions: $model.conditions)
+            } header: {
+                Text("Conditions")
+            } footer: {
+                Text("Optional, and saved with every run of this test. \(RunContextText.comparisonRule)")
+            }
 
             Section {
                 Button(model.isDemo ? "Continue with Demo Scene" : "Continue to Calibration") {
+                    model.clearMarks()
+                    model.calibrationStill = nil
                     model.stage = .calibrate
                 }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // The motion sensors cannot be watched from the background, so
+            // a calibration is not trusted across a trip there.
+            if phase == .background {
+                model.invalidateCalibration()
             }
         }
     }
@@ -159,6 +198,9 @@ struct CalibrateView: View {
                 ZoomableImage(
                     image: still,
                     markers: markers,
+                    lines: model.splitLines.map {
+                        ImageLine(from: CGPoint(x: $0.from.x, y: $0.from.y), to: CGPoint(x: $0.to.x, y: $0.to.y))
+                    },
                     resetToken: resetToken,
                     onTap: { model.addMark(atPixel: $0) }
                 )
@@ -213,6 +255,13 @@ struct CalibrateView: View {
             // includes a near-row-only fit made before the far row is tapped.
             if let check = model.calibrationCheck {
                 CalibrationVerdict(check: check, kind: model.calibration?.kind ?? .none)
+                if let framing = model.framing {
+                    ForEach(framing.issues, id: \.self) { issue in
+                        Text(issue.message)
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                    }
+                }
             } else if let target = model.nextTarget {
                 Text(target.prompt)
                     .font(.headline)
@@ -340,9 +389,10 @@ private struct CalibrationVerdict: View {
     }
 }
 
-/// Live picture with the checks that matter before a run, and the record
-/// control. Recording is armed by hand for now; the timing start always comes
-/// from the athlete's hip, never from this button.
+/// Live picture with the checks that matter before a run. The app watches
+/// the athlete and starts and stops the recording itself; the Record button
+/// is always there as well. Either way the timing start comes from the
+/// athlete's hip in the saved clip, never from a button or from the live look.
 struct RunView: View {
     @Bindable var model: CaptureModel
     @State private var handle = PreviewHandle()
@@ -359,6 +409,7 @@ struct RunView: View {
             } else {
                 CameraPreview(session: model.camera.session, device: model.camera.captureDevice, handle: handle)
             }
+            LaneOverlay(model: model, handle: handle)
         }
         .ignoresSafeArea()
         .overlay(alignment: .topLeading) {
@@ -371,14 +422,21 @@ struct RunView: View {
                 .padding(.horizontal)
                 .padding(.bottom, 8)
         }
+        .sensoryFeedback(.success, trigger: model.monitor.phase == .ready)
+        .sensoryFeedback(.impact, trigger: model.monitor.phase == .finished)
         .task {
             await model.openCamera()
+            model.startWatching()
+        }
+        .onDisappear {
+            model.stopWatching()
         }
     }
 
     private var status: some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { _ in
             VStack(alignment: .leading, spacing: 6) {
+                PhaseLine(phase: model.monitor.phase, isAutomatic: model.isAutomatic, isRecording: model.isRecording)
                 if model.isDemo {
                     StatusLine(ok: true, text: "Demo scene: no camera on this device")
                 } else {
@@ -403,10 +461,19 @@ struct RunView: View {
                             : "Low light: the picture may be dark or noisy"
                     )
                     if snapshot.isRecording {
-                        Text("Recording: \(snapshot.framesRecorded) frames, \(snapshot.sensorDroppedFrames) dropped")
+                        Text("\(snapshot.framesRecorded) frames, \(snapshot.sensorDroppedFrames) dropped")
                             .font(.subheadline)
                             .monospacedDigit()
                     }
+                }
+                if let framing = model.framing {
+                    ForEach(framing.issues, id: \.self) { issue in
+                        StatusLine(ok: false, text: issue.message)
+                    }
+                }
+                if let notice = model.notice {
+                    Text(notice)
+                        .font(.subheadline)
                 }
                 if let message = model.errorMessage {
                     Text(message)
@@ -416,7 +483,7 @@ struct RunView: View {
             }
             .padding(12)
             .glassEffect(.regular, in: .rect(cornerRadius: 16))
-            .frame(maxWidth: 380, alignment: .leading)
+            .frame(maxWidth: 400, alignment: .leading)
         }
     }
 
@@ -427,7 +494,6 @@ struct RunView: View {
                     model.finish()
                 }
                 .labelStyle(.iconOnly)
-                .disabled(model.isRecording)
 
                 Button("Recalibrate") {
                     model.clearMarks()
@@ -436,23 +502,18 @@ struct RunView: View {
                 }
                 .disabled(model.isRecording)
 
-                Spacer()
-
-                Text(hint)
-                    .font(.footnote)
-                    .foregroundStyle(.white)
-                    .shadow(radius: 2)
-                    .frame(maxWidth: 320)
+                Toggle("Automatic", systemImage: "figure.run", isOn: $model.isAutomatic)
+                    .toggleStyle(.button)
+                    .disabled(model.isRecording)
 
                 Spacer()
 
                 if model.isDemo {
                     Button("Run Demo Sprint") {
-                        Task {
-                            await model.runDemo()
-                        }
+                        model.runDemo()
                     }
                     .buttonStyle(.glassProminent)
+                    .disabled(model.monitor.phase != .searching)
                 } else if model.isRecording {
                     Button("Stop and Analyse") {
                         Task {
@@ -462,7 +523,7 @@ struct RunView: View {
                     .buttonStyle(.glassProminent)
                 } else {
                     Button("Record") {
-                        model.startRecording()
+                        model.recordByHand()
                     }
                     .buttonStyle(.glassProminent)
                 }
@@ -470,12 +531,105 @@ struct RunView: View {
             .buttonStyle(.glass)
         }
     }
+}
 
-    private var hint: String {
-        if model.isDemo {
-            return "The demo runs a model sprint through the same timing code."
+/// The one line that says what the app is waiting for.
+private struct PhaseLine: View {
+    let phase: RunMonitor.Phase
+    let isAutomatic: Bool
+    let isRecording: Bool
+
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .font(.headline)
+            .foregroundStyle(color)
+            .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private var text: String {
+        if !isAutomatic {
+            return isRecording ? "Recording" : "Press Record when the athlete is set"
         }
-        return "Record once the athlete is still at the start. Time starts from their first movement, not from this button."
+        switch phase {
+        case .searching: return isRecording ? "Recording" : "Waiting for the athlete at the start"
+        case .settling: return "Hold still"
+        case .ready: return "Ready. Recording"
+        case .running: return "Running"
+        case .finished: return "Finished"
+        }
+    }
+
+    private var symbol: String {
+        if !isAutomatic {
+            return isRecording ? "record.circle.fill" : "hand.tap"
+        }
+        switch phase {
+        case .searching: return isRecording ? "record.circle.fill" : "figure.stand"
+        case .settling: return "hourglass"
+        case .ready: return "checkmark.circle.fill"
+        case .running: return "figure.run"
+        case .finished: return "flag.checkered"
+        }
+    }
+
+    private var color: Color {
+        switch phase {
+        case .ready where isAutomatic: return .green
+        case .running where isAutomatic: return .blue
+        default: return isRecording ? .red : .primary
+        }
+    }
+}
+
+/// The fitted split lines and the live hip position, drawn over the picture.
+/// If the lines sit on the markers, the calibration is right; if the dot
+/// sits on the athlete, the live look is following them.
+private struct LaneOverlay: View {
+    let model: CaptureModel
+    let handle: PreviewHandle
+
+    var body: some View {
+        let lines = model.splitLines
+        let hip = model.liveHip
+        let imageSize = CGSize(width: model.imageWidth, height: model.imageHeight)
+        let isDemo = model.isDemo
+        Canvas { context, size in
+            guard imageSize.width > 0, imageSize.height > 0 else {
+                return
+            }
+            // In the demo the picture is aspect-fitted by SwiftUI; with a
+            // camera the preview layer does the conversion, since it knows
+            // exactly how the frame is laid out.
+            let fit = min(size.width / imageSize.width, size.height / imageSize.height)
+            let origin = CGPoint(
+                x: (size.width - imageSize.width * fit) / 2,
+                y: (size.height - imageSize.height * fit) / 2
+            )
+            func point(_ pixel: Point2D) -> CGPoint? {
+                if isDemo {
+                    return CGPoint(x: origin.x + pixel.x * fit, y: origin.y + pixel.y * fit)
+                }
+                return handle.view?.viewPoint(forPixel: CGPoint(x: pixel.x, y: pixel.y), videoSize: imageSize)
+            }
+            for line in lines {
+                guard let from = point(line.from), let to = point(line.to) else {
+                    continue
+                }
+                let length = max(hypot(to.x - from.x, to.y - from.y), 0.001)
+                let unit = CGPoint(x: (to.x - from.x) / length, y: (to.y - from.y) / length)
+                var path = Path()
+                path.move(to: CGPoint(x: from.x - unit.x * 14, y: from.y - unit.y * 14))
+                path.addLine(to: CGPoint(x: to.x + unit.x * 14, y: to.y + unit.y * 14))
+                context.stroke(path, with: .color(.green), lineWidth: 1.5)
+            }
+            if let hip, let centre = point(hip) {
+                let dot = CGRect(x: centre.x - 6, y: centre.y - 6, width: 12, height: 12)
+                context.fill(Path(ellipseIn: dot), with: .color(.yellow))
+                context.stroke(Path(ellipseIn: dot), with: .color(.black), lineWidth: 1)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

@@ -12,6 +12,10 @@ import UIKit
 enum DemoScene {
     static let scene = SyntheticScene.reference1080p
 
+    /// The same scene with the athlete set for two and a half seconds
+    /// before going, so the demo shows Ready before the run.
+    static let liveScene = SyntheticScene(imageWidth: 1920, imageHeight: 1080, focal: 1371, runStart: 2.5)
+
     static func still() -> CGImage? {
         let width = Int(scene.imageWidth)
         let height = Int(scene.imageHeight)

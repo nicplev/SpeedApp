@@ -22,6 +22,18 @@ let package = Package(
                 .product(name: "PoseKit", package: "PoseKit")
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        // Runs on the Mac: `swift test`. Writes a real video file and reads
+        // it back, so decoding, timestamps and athlete-following are tested
+        // without a camera or a pose model.
+        .testTarget(
+            name: "AnalysisKitTests",
+            dependencies: [
+                "AnalysisKit",
+                .product(name: "SprintCore", package: "SprintCore"),
+                .product(name: "PoseKit", package: "PoseKit")
+            ],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]
 )

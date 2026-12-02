@@ -1,4 +1,5 @@
 import AnalysisKit
+import Charts
 import SprintCore
 import SwiftData
 import SwiftUI
@@ -8,75 +9,89 @@ import SwiftUI
 struct ResultView: View {
     @Bindable var model: CaptureModel
     @Environment(\.modelContext) private var modelContext
-    @State private var saved = false
+    /// When this screen first showed the result. Runs saved after this
+    /// moment, this one included, do not count towards its rating.
+    @State private var ratedAt = Date()
 
     var body: some View {
         List {
             if let output = model.output {
-                let timing = output.timing
-
                 if model.isDemo {
                     Section {
                         Label("Demo run on a drawn scene. These are not measurements.", systemImage: "info.circle")
                             .foregroundStyle(.secondary)
                     }
                 }
-
-                Section("Time") {
-                    BigRow(title: "20 m", value: Format.seconds(timing.splits.at20))
-                    LabeledContent("0 to 5 m", value: Format.seconds(timing.splits.at5))
-                    LabeledContent("0 to 10 m", value: Format.seconds(timing.splits.at10))
-                    LabeledContent("10 to 20 m", value: Format.seconds(timing.splits.segment10to20))
-                    LabeledContent("Top speed", value: Format.speed(timing.topSpeed?.speed))
-                }
-
-                Section {
-                    LabeledContent("Frame rate", value: String(format: "%.0f fps", timing.frameRate))
-                    LabeledContent("Calibration", value: calibrationText(output.quality.calibration))
-                    LabeledContent("Image scale", value: String(format: "%.0f px per metre", output.quality.pixelsPerMetre))
-                    LabeledContent("Pose model", value: output.track.estimatorID)
-                    LabeledContent("Frames bridged", value: "\(timing.bridgedFrames)")
-                } header: {
-                    Text("How this was recorded")
-                } footer: {
-                    Text("Time starts at the first frame the hip has moved \(Format.centimetres(timing.start.onsetThreshold)) from the set position. \(onsetNote(timing.start))")
-                }
-
-                if !timing.flags.isEmpty {
-                    Section("Check before trusting this run") {
-                        ForEach(timing.flags.sorted { $0.rawValue < $1.rawValue }, id: \.self) { flag in
-                            Label(flag.message, systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.orange)
-                        }
+                if let notice = model.notice {
+                    Section {
+                        Label(notice, systemImage: "info.circle")
+                            .foregroundStyle(.secondary)
                     }
                 }
 
-                Section {
-                    ForEach(MetricGroup.allCases, id: \.self) { group in
-                        LabeledContent(groupTitle(group), value: availabilityText(group.availability(for: output.quality)))
+                if let advice = sessionAdvice(of: output.timing) {
+                    Section("This session") {
+                        SessionAdviceRow(advice: advice)
                     }
+                }
+
+                TimingReportSections(
+                    timing: output.timing,
+                    quality: output.quality,
+                    poseModelID: output.track.estimatorID,
+                    intensity: intensity(of: output.timing)
+                )
+
+                Section {
+                    LabeledContent("Conditions", value: model.conditions.isEmpty ? "Not recorded" : model.conditions.summary)
+                    RunFeedbackFields(cue: $model.cue, feel: $model.feel, note: $model.runNote)
+                        .disabled(model.isSaved)
                 } header: {
-                    Text("What this recording supports")
+                    Text("About this run")
                 } footer: {
-                    Text("Contact and flight, joint angles, and ankle and foot are not built yet. This shows what they will be able to report from a recording like this one.")
+                    Text(model.isSaved
+                        ? "Saved with the run. To change it, open the run from the Runs tab."
+                        : "Optional, and saved with the run. Ask how it felt before showing the time.")
                 }
 
                 Section {
-                    Button(saved ? "Saved" : saveTitle) {
+                    Button(model.isSaved ? "Saved" : saveTitle) {
                         save()
                     }
-                    .disabled(saved)
+                    .disabled(model.isSaved)
                     Button("Run Again") {
                         model.runAgain()
                     }
                     Button("Done") {
                         model.finish()
                     }
+                } footer: {
+                    if !model.isSaved {
+                        Text("A run that is not saved is deleted, with its video, when you leave this screen.")
+                    }
                 }
             } else {
                 ContentUnavailableView("No result", systemImage: "stopwatch")
             }
         }
+    }
+
+    /// Rated against the athlete's saved runs. Once this run is saved it is
+    /// one of them, and is left out by its time stamp being the latest.
+    private func intensity(of timing: TimingResult) -> IntensityReading? {
+        guard let athlete = model.athlete, let time = timing.splits.at20 else {
+            return nil
+        }
+        return athlete.intensityReading(time: time, flags: timing.flags, date: ratedAt, conditions: model.conditions)
+    }
+
+    /// Whether this run is a best or a drop from today's best, read against
+    /// the athlete's saved runs. Runs that were not saved are not seen.
+    private func sessionAdvice(of timing: TimingResult) -> SessionAdvice? {
+        guard let athlete = model.athlete, let time = timing.splits.at20 else {
+            return nil
+        }
+        return athlete.sessionAdvice(time: time, flags: timing.flags, date: ratedAt, conditions: model.conditions)
     }
 
     private var saveTitle: String {
@@ -91,7 +106,74 @@ struct ResultView: View {
             return
         }
         modelContext.insert(run)
-        saved = true
+        model.isSaved = true
+    }
+}
+
+/// The timing report itself, shared by the result screen and by a saved run.
+struct TimingReportSections: View {
+    let timing: TimingResult
+    let quality: RunQuality
+    let poseModelID: String
+    /// Nil for a guest run.
+    var intensity: IntensityReading?
+
+    var body: some View {
+        Section("Time") {
+            BigRow(title: "20 m", value: Format.seconds(timing.splits.at20))
+            if let intensity {
+                IntensityRow(reading: intensity)
+            }
+            LabeledContent("0 to 5 m", value: Format.seconds(timing.splits.at5))
+            LabeledContent("0 to 10 m", value: Format.seconds(timing.splits.at10))
+            LabeledContent("10 to 20 m", value: Format.seconds(timing.splits.segment10to20))
+            LabeledContent("Top speed", value: Format.speed(timing.topSpeed?.speed))
+        }
+
+        if let segment = timing.splits.segment10to20 {
+            Section {
+                SegmentContext(segment: segment)
+            }
+        }
+
+        Section {
+            SpeedChart(timing: timing)
+        } header: {
+            Text("Speed, metres per second")
+        } footer: {
+            Text("Hip speed averaged over a tenth of a second, from the start frame. The marks show where the hip crossed 5, 10 and 20 m.")
+        }
+
+        Section {
+            LabeledContent("Frame rate", value: String(format: "%.0f fps", timing.frameRate))
+            LabeledContent("Calibration", value: calibrationText(quality.calibration))
+            LabeledContent("Image scale", value: String(format: "%.0f px per metre", quality.pixelsPerMetre))
+            LabeledContent("Pose model", value: poseModelID)
+            LabeledContent("Frames bridged", value: "\(timing.bridgedFrames)")
+        } header: {
+            Text("How this was recorded")
+        } footer: {
+            Text("Time starts at the first frame the hip has moved \(Format.centimetres(timing.start.onsetThreshold)) from the set position. \(onsetNote(timing.start))")
+        }
+
+        if !timing.flags.isEmpty {
+            Section("Check before trusting this run") {
+                ForEach(timing.flags.sorted { $0.rawValue < $1.rawValue }, id: \.self) { flag in
+                    Label(flag.message, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+
+        Section {
+            ForEach(MetricGroup.allCases, id: \.self) { group in
+                LabeledContent(groupTitle(group), value: availabilityText(group.availability(for: quality)))
+            }
+        } header: {
+            Text("What this recording supports")
+        } footer: {
+            Text("Contact and flight, joint angles, and ankle and foot are not built yet. This shows what they will be able to report from a recording like this one.")
+        }
     }
 
     private func calibrationText(_ kind: CalibrationKind) -> String {
@@ -126,6 +208,145 @@ struct ResultView: View {
         case .lowConfidence(let reason): return "Low confidence. \(reason)"
         case .unavailable(let reason): return "No. \(reason)"
         }
+    }
+}
+
+/// The 10 to 20 m split beside published race analyses, fastest first, with
+/// this run in its place. Closed until asked for: it is context, not a result.
+///
+/// Only this segment is shown. The reference races are timed from the gun
+/// and this app from the first hip movement, so any split that starts at
+/// 0 m would not compare. Between two lines the start convention cancels.
+struct SegmentContext: View {
+    let segment: Double
+
+    private struct Row: Identifiable {
+        let id: String
+        let title: String
+        let detail: String?
+        let time: Double
+        let isThisRun: Bool
+    }
+
+    private var rows: [Row] {
+        var rows = ReferenceData.segment10to20Ladder.compactMap { race -> Row? in
+            guard let time = race.segment10to20 else {
+                return nil
+            }
+            return Row(
+                id: race.id,
+                title: race.athlete,
+                detail: String(format: "%@, %.2f s for 100 m", race.round, race.time),
+                time: time,
+                isThisRun: false
+            )
+        }
+        rows.append(Row(id: "this run", title: "This run", detail: nil, time: segment, isThisRun: true))
+        // Stable for equal times: a reference race stays ahead of the run.
+        return rows.enumerated()
+            .sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }
+            .map { $0.element }
+    }
+
+    var body: some View {
+        DisclosureGroup("10 to 20 m in context") {
+            ForEach(rows) { row in
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.title)
+                            .fontWeight(row.isThisRun ? .semibold : .regular)
+                        if let detail = row.detail {
+                            Text(detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Text(Format.seconds(row.time))
+                        .fontWeight(row.isThisRun ? .semibold : .regular)
+                        .monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text("\(ReferenceData.event): out of blocks, in spikes, on a track. This is context, not a target. \(ReferenceData.johnsonNote) \(ReferenceData.citation)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Hip speed against time from the start, with the split crossings marked.
+struct SpeedChart: View {
+    let timing: TimingResult
+
+    private struct Point: Identifiable {
+        let time: Double
+        let speed: Double
+        var id: Double { time }
+    }
+
+    private struct Crossing: Identifiable {
+        let label: String
+        let time: Double
+        var id: String { label }
+    }
+
+    /// From the start frame to a little past the finish, or to the end of
+    /// the track if the finish was never reached.
+    private var points: [Point] {
+        let start = timing.start.time
+        let end = timing.splits.at20.map { start + $0 + 0.3 } ?? Double.infinity
+        let running = timing.samples.filter { $0.time >= start && $0.time <= end }
+        return Kinematics.windowedSpeeds(in: running, window: 0.1)
+            .map { Point(time: $0.time - start, speed: max(0, $0.speed)) }
+    }
+
+    private var crossings: [Crossing] {
+        [("5 m", timing.splits.at5), ("10 m", timing.splits.at10), ("20 m", timing.splits.at20)]
+            .compactMap { label, time in time.map { Crossing(label: label, time: $0) } }
+    }
+
+    var body: some View {
+        let points = self.points
+        if points.count < 3 {
+            Text("Not enough of the run was tracked to draw the speed curve.")
+                .foregroundStyle(.secondary)
+        } else {
+            Chart {
+                ForEach(points) { point in
+                    LineMark(
+                        x: .value("Seconds from the start", point.time),
+                        y: .value("Metres per second", point.speed)
+                    )
+                    .interpolationMethod(.monotone)
+                }
+                ForEach(crossings) { crossing in
+                    RuleMark(x: .value("Seconds from the start", crossing.time))
+                        .foregroundStyle(.secondary)
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        .annotation(position: .top, alignment: .center) {
+                            Text(crossing.label)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                }
+            }
+            // The unit for the vertical axis is in the section header; an
+            // axis label there collides with the 20 m mark.
+            .chartXAxisLabel("Seconds from the start")
+            .chartYScale(domain: 0...max(10, (points.map { $0.speed }.max() ?? 10) + 1))
+            .frame(height: 200)
+            .padding(.top, 8)
+            .accessibilityLabel("Speed curve")
+            .accessibilityValue(summary(points))
+        }
+    }
+
+    private func summary(_ points: [Point]) -> String {
+        guard let top = points.max(by: { $0.speed < $1.speed }) else {
+            return ""
+        }
+        return String(format: "Speed rises to %.1f metres per second, %.1f seconds after the start.", top.speed, top.time)
     }
 }
 

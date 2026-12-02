@@ -42,6 +42,20 @@ public struct ClipReader: Sendable {
         )
     }
 
+    /// One frame of the clip as an image, at the clip's own resolution and
+    /// in the same pixel coordinates the pose model sees. Calibration markers
+    /// can be tapped on this when a clip is analysed after the event.
+    public func image(at seconds: Double = 0) async throws -> CGImage {
+        let asset = AVURLAsset(url: url)
+        let generator = AVAssetImageGenerator(asset: asset)
+        // The exact frame, not the nearest keyframe.
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        generator.appliesPreferredTrackTransform = false
+        let time = CMTime(seconds: max(0, seconds), preferredTimescale: 240_000)
+        return try await generator.image(at: time).image
+    }
+
     /// Calls `body` for every frame in order. The pixel buffer is only valid
     /// inside the call.
     public func forEachFrame(_ body: (CVPixelBuffer, CMTime) async throws -> Void) async throws {

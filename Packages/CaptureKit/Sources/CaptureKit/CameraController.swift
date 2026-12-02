@@ -96,6 +96,9 @@ public final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBuf
     private var shutterAtStart = 0.0
 
     // Touched on videoQueue only.
+    private var frameTap: (@Sendable (CVPixelBuffer, CMTime) -> Void)?
+    private var tapInterval = 1
+    private var tapCounter = 0
     private var stillRequests: [Int: CheckedContinuation<CGImage?, Never>] = [:]
     private var nextStillRequest = 0
     private let imageContext = CIContext()
@@ -390,6 +393,34 @@ public final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBuf
         }
     }
 
+    /// Stops recording and deletes the file: the athlete never ran.
+    public func discardRecording() {
+        let state: (recorder: ClipRecorder?, url: URL?) = videoQueue.sync {
+            let current = (self.recorder, self.recordingURL)
+            self.recorder = nil
+            self.recordingURL = nil
+            return current
+        }
+        state.recorder?.cancel()
+        if let url = state.url {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    // MARK: - Live look
+
+    /// Hands every `interval`th frame to `tap`, on the video queue, for the
+    /// live monitor that finds the athlete. Pass nil to stop. The tap must
+    /// return at once and must not keep the buffer for long: the camera has
+    /// only a few to hand out.
+    public func setFrameTap(every interval: Int = 16, _ tap: (@Sendable (CVPixelBuffer, CMTime) -> Void)?) {
+        videoQueue.async {
+            self.frameTap = tap
+            self.tapInterval = max(1, interval)
+            self.tapCounter = 0
+        }
+    }
+
     public func snapshot() -> CaptureSnapshot {
         let offset = Double(device?.exposureTargetOffset ?? 0)
         return videoQueue.sync {
@@ -411,6 +442,13 @@ public final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBuf
     ) {
         recorder?.append(sampleBuffer)
         fulfilStillRequests(with: sampleBuffer)
+        if let frameTap {
+            tapCounter += 1
+            if tapCounter >= tapInterval, let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
+                tapCounter = 0
+                frameTap(buffer, CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+            }
+        }
     }
 
     public func captureOutput(

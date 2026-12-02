@@ -17,6 +17,7 @@ Packages/
   CaptureKit/               Camera, recording, level and bump detection
   AnalysisKit/              Runs a clip through pose and the core
 Tools/reference/            Python mirror of the core maths
+Tools/sprintbench/          Command-line bench: the app's analysis, on the Mac
 docs/PLAN.md                Build plan
 ```
 
@@ -34,14 +35,33 @@ Pick your team under the SprintApp target's Signing and Capabilities, then run. 
 
 In the Simulator there is no camera, so New Test runs on a drawn demo scene. Every screen works, and the times it shows are not measurements.
 
-## Run the core tests
+## Run the tests
 
-No device needed:
+No device needed. The core maths:
 
 ```
 cd Packages/SprintCore
 swift test
 ```
+
+The clip pipeline and the live path, on a video file the test writes itself:
+
+```
+cd Packages/AnalysisKit
+swift test
+```
+
+## Analyse a clip on the Mac
+
+```
+cd Tools/sprintbench
+swift run sprintbench info  <clip>
+swift run sprintbench still <clip> --at 1.0 --out frame.png
+swift run sprintbench pose  <clip>
+swift run sprintbench time  <clip> --marks marks.json
+```
+
+`<clip>` is a video file, or a clip folder as the app saves it. `info` reports the measured frame rate, any missing frames, and how the recorder's own timestamps compare with the file's. `pose` runs Apple Vision and saves the track. `time` needs the tapped markers: a run saved by the app has them in `marks.json`.
 
 ## Build from the command line
 
