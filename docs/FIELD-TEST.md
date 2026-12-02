@@ -108,7 +108,8 @@ Tripod at 1.2 m, same position as the extras, lane empty.
 
 ☐ Close the recorder. Go to the New Test tab
 ☐ Pick the profile, then Continue to Calibration
-☐ The app takes a picture. Pinch in on each marker before you tap it. Tap in the order it asks: near row first (0, 5, 10, 15, 20), then far row (0, 10, 20)
+☐ The live picture opens. Put the centre line on the 10 m marker, check both end markers are in shot and the phone is level, then press Freeze Picture
+☐ Pinch in on each marker before you tap it. Tap in the order it asks: near row first (0, 5, 10, 15, 20), then far row (0, 10, 20)
 ☐ Use the arrow buttons to move the last marker one pixel at a time if you need to
 ☐ Write down what it says: "Calibration looks good" and the largest marker error: ____ cm
 ☐ Check the green lines sit on the markers

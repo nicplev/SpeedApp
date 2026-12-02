@@ -192,6 +192,27 @@ struct CalibrateView: View {
     @State private var resetToken = 0
 
     var body: some View {
+        Group {
+            if model.calibrationStill == nil, !model.isDemo, model.cameraAllowed {
+                // Aim first, on the live picture. Nothing is frozen until
+                // the coach says the framing is right.
+                AimView(model: model)
+            } else {
+                tapping
+            }
+        }
+        .task {
+            if model.isDemo {
+                if model.calibrationStill == nil {
+                    await model.takeStill()
+                }
+            } else {
+                await model.openCamera()
+            }
+        }
+    }
+
+    private var tapping: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let still = model.calibrationStill {
@@ -231,11 +252,6 @@ struct CalibrateView: View {
             controls
                 .padding(.horizontal)
                 .padding(.bottom, 8)
-        }
-        .task {
-            if model.calibrationStill == nil {
-                await model.takeStill()
-            }
         }
     }
 
@@ -291,9 +307,14 @@ struct CalibrateView: View {
                 .labelStyle(.iconOnly)
 
                 Button("Retake Picture", systemImage: "camera.rotate") {
-                    Task {
-                        await model.takeStill()
-                        resetToken += 1
+                    if model.isDemo {
+                        Task {
+                            await model.takeStill()
+                            resetToken += 1
+                        }
+                    } else {
+                        // Back to the live picture to aim again.
+                        model.retakeStill()
                     }
                 }
                 .labelStyle(.iconOnly)
@@ -336,6 +357,87 @@ struct CalibrateView: View {
                 .disabled(model.calibration == nil)
             }
             .buttonStyle(.glass)
+        }
+    }
+}
+
+/// The live picture, for aiming and levelling the phone before anything is
+/// frozen. The markers are tapped on a still, because a still can be pinched
+/// into; but the still is only taken when the coach presses the button.
+private struct AimView: View {
+    @Bindable var model: CaptureModel
+    @State private var handle = PreviewHandle()
+
+    var body: some View {
+        ZStack {
+            Color.black
+            CameraPreview(session: model.camera.session, device: model.camera.captureDevice, handle: handle)
+            // A centre line to put on the 10 m marker.
+            Rectangle()
+                .fill(.white.opacity(0.45))
+                .frame(width: 1)
+                .accessibilityHidden(true)
+        }
+        .ignoresSafeArea()
+        .overlay(alignment: .topLeading) {
+            guidance
+                .padding(.leading)
+                .padding(.top, 8)
+        }
+        .overlay(alignment: .bottom) {
+            GlassEffectContainer {
+                HStack(spacing: 10) {
+                    Button("Close", systemImage: "xmark") {
+                        model.finish()
+                    }
+                    .labelStyle(.iconOnly)
+
+                    Spacer()
+
+                    Button("Freeze Picture", systemImage: "camera") {
+                        Task {
+                            await model.takeStill()
+                        }
+                    }
+                    .buttonStyle(.glassProminent)
+                    .disabled(model.isTakingStill)
+                }
+                .buttonStyle(.glass)
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private var guidance: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+            let motion = model.stillness.state
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Aim the phone, then freeze the picture")
+                    .font(.headline)
+                Text("Put the centre line on the 10 m marker, with the 0 m and 20 m markers both in the picture.")
+                    .font(.subheadline)
+                if let distance = model.distanceNeeded {
+                    Text(String(format: "This lens holds 24 m from about %.1f m back.", distance))
+                        .font(.subheadline)
+                }
+                if motion.isAvailable {
+                    StatusLine(
+                        ok: motion.isLevel,
+                        text: motion.isLevel
+                            ? "Phone is level"
+                            : String(format: "Level the phone: roll %.1f°, tilt %.1f°", motion.rollDegrees, motion.pitchDegrees)
+                    )
+                }
+                if let message = model.errorMessage {
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(.red)
+                }
+            }
+            .padding(12)
+            .glassEffect(.regular, in: .rect(cornerRadius: 16))
+            .frame(maxWidth: 420, alignment: .leading)
         }
     }
 }
