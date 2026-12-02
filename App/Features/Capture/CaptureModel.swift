@@ -54,6 +54,15 @@ final class CaptureModel {
     var profile: CaptureProfile = .minimum
     var athlete: Athlete?
     var laneWidth = CalibrationLayout.trackLaneWidth
+    /// How this test's runs are started, on what and in what. Chosen on the
+    /// setup form and copied onto every run saved from it. The surface
+    /// starts as the track, to match the lane above.
+    var conditions = RunConditions(surface: .track)
+    /// The one cue given to the athlete. Kept from run to run until changed.
+    var cue = ""
+    /// How the run just made felt, and the coach's note on it.
+    var feel: RunFeel?
+    var runNote = ""
     var cameraAllowed = true
 
     /// The frame the markers are tapped on, at full recorded resolution.
@@ -636,6 +645,8 @@ final class CaptureModel {
     /// Back to the run screen for another attempt in the same session.
     func runAgain() {
         removeRunFolder()
+        feel = nil
+        runNote = ""
         output = nil
         clip = nil
         errorMessage = nil
@@ -693,6 +704,10 @@ final class CaptureModel {
         run.analysisVersion = output.analysisVersion
         run.poseModelID = output.track.estimatorID
         run.folderName = folderName
+        run.conditions = conditions
+        run.cue = RunContextText.stored(cue)
+        run.feel = feel
+        run.note = RunContextText.stored(runNote)
         return run
     }
 }

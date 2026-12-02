@@ -227,13 +227,19 @@ private struct RunRow: View {
     private var change: BaselineChange? {
         guard let baseline, baseline.uuid != run.uuid,
               let from = baseline.split20, let to = run.split20,
-              // Only a sprint is compared with the baseline.
-              reading?.canBeBaseline ?? true else {
+              // Only a sprint is compared with the baseline, and only when
+              // the two were run like for like.
+              reading?.canBeBaseline ?? true,
+              run.conditions.isComparable(with: baseline.conditions) else {
             return nil
         }
         // The smallest real change comes from the Phase 6 validation. Until
         // then it is nil and the change is not called real.
-        return BaselineChange(baseline: from, value: to, smallestRealChange: nil)
+        return BaselineChange(
+            baseline: from,
+            value: to,
+            smallestRealChange: MeasuredAccuracy.current.smallestRealChange(of: "20 m time")
+        )
     }
 
     var body: some View {
@@ -265,6 +271,13 @@ private struct RunRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+            }
+            if !run.conditions.isEmpty || run.cue != nil {
+                Text([run.conditions.summary, run.cue.map { "Cue: \($0)" } ?? ""]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: ". "))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             if !run.flags.isEmpty {
                 Label("\(run.flags.count) flagged", systemImage: "exclamationmark.triangle")

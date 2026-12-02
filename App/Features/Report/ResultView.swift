@@ -29,12 +29,30 @@ struct ResultView: View {
                     }
                 }
 
+                if let advice = sessionAdvice(of: output.timing) {
+                    Section("This session") {
+                        SessionAdviceRow(advice: advice)
+                    }
+                }
+
                 TimingReportSections(
                     timing: output.timing,
                     quality: output.quality,
                     poseModelID: output.track.estimatorID,
                     intensity: intensity(of: output.timing)
                 )
+
+                Section {
+                    LabeledContent("Conditions", value: model.conditions.isEmpty ? "Not recorded" : model.conditions.summary)
+                    RunFeedbackFields(cue: $model.cue, feel: $model.feel, note: $model.runNote)
+                        .disabled(model.isSaved)
+                } header: {
+                    Text("About this run")
+                } footer: {
+                    Text(model.isSaved
+                        ? "Saved with the run. To change it, open the run from the Runs tab."
+                        : "Optional, and saved with the run. Ask how it felt before showing the time.")
+                }
 
                 Section {
                     Button(model.isSaved ? "Saved" : saveTitle) {
@@ -64,7 +82,16 @@ struct ResultView: View {
         guard let athlete = model.athlete, let time = timing.splits.at20 else {
             return nil
         }
-        return athlete.intensityReading(time: time, flags: timing.flags, date: ratedAt)
+        return athlete.intensityReading(time: time, flags: timing.flags, date: ratedAt, conditions: model.conditions)
+    }
+
+    /// Whether this run is a best or a drop from today's best, read against
+    /// the athlete's saved runs. Runs that were not saved are not seen.
+    private func sessionAdvice(of timing: TimingResult) -> SessionAdvice? {
+        guard let athlete = model.athlete, let time = timing.splits.at20 else {
+            return nil
+        }
+        return athlete.sessionAdvice(time: time, flags: timing.flags, date: ratedAt, conditions: model.conditions)
     }
 
     private var saveTitle: String {

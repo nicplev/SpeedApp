@@ -89,7 +89,7 @@ private struct SetupForm: View {
 
             Section {
                 LabeledContent("Test", value: "20 m acceleration")
-                Picker("Surface", selection: $model.laneWidth) {
+                Picker("Lane", selection: $model.laneWidth) {
                     Text("Track, 1.22 m lane").tag(CalibrationLayout.trackLaneWidth)
                     Text("Grass, 1.2 m lane").tag(CalibrationLayout.grassLaneWidth)
                 }
@@ -97,6 +97,18 @@ private struct SetupForm: View {
                 Text("Setup")
             } footer: {
                 Text("Put flat markers at 0, 5, 10, 15 and 20 m on the near lane line, and at 0, 10 and 20 m on the far lane line. The athlete runs between the two lines. Mount the phone in landscape with its USB port on the right, level, facing the 10 m mark.")
+            }
+            .onChange(of: model.laneWidth) { _, width in
+                // The lane says what the surface is; it can still be changed below.
+                model.conditions.surface = width == CalibrationLayout.grassLaneWidth ? .grass : .track
+            }
+
+            Section {
+                ConditionsPickers(conditions: $model.conditions)
+            } header: {
+                Text("Conditions")
+            } footer: {
+                Text("Optional, and saved with every run of this test. \(RunContextText.comparisonRule)")
             }
 
             Section {

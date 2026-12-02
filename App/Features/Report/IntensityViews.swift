@@ -46,15 +46,15 @@ enum IntensityReading: Hashable {
         case .rated(let intensity):
             let best = Format.seconds(intensity.best)
             if intensity.isNewBest {
-                return "Faster than the best of the last twelve weeks, \(best)."
+                return "Faster than the best like-for-like run of the last twelve weeks, \(best)."
             }
-            let share = "Speed as a share of the best of the last twelve weeks, \(best)."
+            let share = "Speed as a share of the best like-for-like run of the last twelve weeks, \(best)."
             if intensity.band.feedsTrends {
                 return share
             }
             return share + " Under \(Intensity.sprintFloor)% is a different way of running, so this run stays out of baselines and trends."
         case .noRecentBest:
-            return "No earlier run in the last twelve weeks to compare with."
+            return "No earlier like-for-like run in the last twelve weeks to compare with."
         case .flagged:
             return "This run is flagged, so its time is not compared."
         }
@@ -64,12 +64,18 @@ enum IntensityReading: Hashable {
 extension Athlete {
     /// Rates a time against this athlete's saved runs.
     /// - Parameter excluding: the run being rated, when it is already saved.
-    func intensityReading(time: Double, flags: Set<RunFlag>, date: Date, excluding: UUID? = nil) -> IntensityReading {
+    func intensityReading(
+        time: Double,
+        flags: Set<RunFlag>,
+        date: Date,
+        conditions: RunConditions,
+        excluding: UUID? = nil
+    ) -> IntensityReading {
         if flags.contains(where: { $0.affectsTiming }) {
             return .flagged
         }
         let history = runs.filter { $0.uuid != excluding }.compactMap { $0.timedRun }
-        if let intensity = Intensity.rate(time: time, on: date, against: history) {
+        if let intensity = Intensity.rate(time: time, on: date, against: history, conditions: conditions) {
             return .rated(intensity)
         }
         return .noRecentBest
@@ -79,7 +85,12 @@ extension Athlete {
 extension Run {
     var timedRun: TimedRun? {
         split20.map { time in
-            TimedRun(date: date, time: time, isTrusted: !flags.contains { $0.affectsTiming })
+            TimedRun(
+                date: date,
+                time: time,
+                isTrusted: !flags.contains { $0.affectsTiming },
+                conditions: conditions
+            )
         }
     }
 
@@ -88,7 +99,7 @@ extension Run {
         guard let athlete, let time = split20 else {
             return nil
         }
-        return athlete.intensityReading(time: time, flags: flags, date: date, excluding: uuid)
+        return athlete.intensityReading(time: time, flags: flags, date: date, conditions: conditions, excluding: uuid)
     }
 }
 

@@ -10,9 +10,13 @@
 
 | Check | Result |
 |---|---|
-| SprintCore builds in Swift 6 and `swift test` passes | 76 tests in 15 suites, all passing |
+| SprintCore builds in Swift 6 and `swift test` passes | 103 tests in 18 suites, all passing |
 | PSR worked example from the brief | 65 / 54 / 44 / 52 and 52 / 82 / 66 / 74, reproduced exactly with the brief's anchors (formula 1.0-draft) |
 | PSR anchors against published race data | Formula 1.1-draft moves two 0 to 10 m anchors that the Rome 1987 race analyses show nobody reaches: speed scores 100 at 6.0 m/s (was 7.0), step length at 1.5 m (was 2.2). New runs use 1.1-draft |
+| Intensity band per run | Each run by a named athlete is rated as a share of their best 20 m of the last twelve weeks: sprint at 95% or more, stride from 75%, tempo below. Seen in the Simulator for a first run (not rated), a second (sprint, 100%) and, with a saved run edited to be faster, a stride (93%). The tempo label and the baseline restriction are unit-tested only |
+| Session rules on the result screen | A run that is a best, level with the best, or a drop from today's best shows the signal and Charlie Francis's rule for it. The drop was seen in the Simulator against an edited saved run; the two "best" cases are unit-tested only |
+| Run context | Start, surface, footwear, wind, cue, how it felt and a note are saved with each run and can be edited on a saved run. Ratings, session rules and the baseline only compare runs from the same start, surface and footwear; a tailwind run cannot set the best for others. Seen in the Simulator: the setup form, the result screen, a saved run edited, and the values in the store |
+| Data store version 2 | The context fields are a new store version with a migration from version 1. A version 1 store with two saved runs opened under the new build with both runs intact |
 | Clip to time on a real video file, on the Mac | A written clip of the model sprint is read back and timed to within 0.01 s. `swift test` in `Packages/AnalysisKit`, 6 tests |
 | Frame timestamps survive the video file | Yes, after a fix. See below |
 | A missing frame is flagged and does not move the time | Yes |

@@ -43,11 +43,15 @@ public struct TimedRun: Sendable, Hashable {
     /// False when the run carries a flag that puts its time in doubt. Such a
     /// run cannot set the best that others are measured against.
     public let isTrusted: Bool
+    /// How it was started, on what, in what and with what wind. Empty when
+    /// nothing was recorded.
+    public let conditions: RunConditions
 
-    public init(date: Date, time: Double, isTrusted: Bool = true) {
+    public init(date: Date, time: Double, isTrusted: Bool = true, conditions: RunConditions = RunConditions()) {
         self.date = date
         self.time = time
         self.isTrusted = isTrusted
+        self.conditions = conditions
     }
 }
 
@@ -94,31 +98,41 @@ public enum Intensity {
         return .tempo
     }
 
-    /// The fastest trusted run in the window before `date`. Runs on or after
-    /// `date` do not count, so a run's rating never changes when the athlete
-    /// later improves.
+    /// The runs a run in `conditions` can be measured against: trusted,
+    /// like for like, and not helped by a tailwind unless it was too.
+    static func eligible(_ runs: [TimedRun], for conditions: RunConditions) -> [TimedRun] {
+        runs.filter { $0.isTrusted && $0.time > 0 && conditions.acceptsAsBest($0.conditions) }
+    }
+
+    /// The fastest eligible run in the window before `date`. Runs on or
+    /// after `date` do not count, so a run's rating never changes when the
+    /// athlete later improves.
+    /// - Parameter conditions: the conditions of the run being measured.
+    ///   Only like-for-like runs are looked at.
     public static func recentBest(
         before date: Date,
         in runs: [TimedRun],
+        for conditions: RunConditions = RunConditions(),
         window: TimeInterval = recentWindow
     ) -> Double? {
         let earliest = date.addingTimeInterval(-window)
-        return runs
-            .filter { $0.isTrusted && $0.time > 0 && $0.date < date && $0.date >= earliest }
+        return eligible(runs, for: conditions)
+            .filter { $0.date < date && $0.date >= earliest }
             .map { $0.time }
             .min()
     }
 
-    /// Rates a run against the athlete's recent best. Nil when there is no
-    /// earlier trusted run in the window: a first run has nothing to be a
-    /// percentage of.
+    /// Rates a run against the athlete's recent like-for-like best. Nil when
+    /// there is no such earlier run in the window: a first run has nothing
+    /// to be a percentage of.
     public static func rate(
         time: Double,
         on date: Date,
         against runs: [TimedRun],
+        conditions: RunConditions = RunConditions(),
         window: TimeInterval = recentWindow
     ) -> RunIntensity? {
-        guard time > 0, let best = recentBest(before: date, in: runs, window: window) else {
+        guard time > 0, let best = recentBest(before: date, in: runs, for: conditions, window: window) else {
             return nil
         }
         return RunIntensity(percent: 100 * best / time, best: best)

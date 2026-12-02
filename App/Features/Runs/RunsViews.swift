@@ -109,6 +109,8 @@ struct RunDetailView: View {
                 }
             }
 
+            RunContextEditor(run: run)
+
             Section {
                 LabeledContent("Analysis", value: run.analysisVersion)
                 LabeledContent("Formula", value: run.formulaVersion)

@@ -9,7 +9,7 @@ struct SprintApp: App {
     init() {
         do {
             container = try ModelContainer(
-                for: Schema(versionedSchema: SchemaV1.self),
+                for: Schema(versionedSchema: SchemaV2.self),
                 migrationPlan: SprintMigrationPlan.self,
                 configurations: [ModelConfiguration()]
             )
