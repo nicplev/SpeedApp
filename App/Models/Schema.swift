@@ -2,7 +2,7 @@ import Foundation
 import SprintCore
 import SwiftData
 
-// On-device store. No account, no cloud. Every model lives inside a versioned
+// Primary on-device store. Every model lives inside a versioned
 // schema so the store can be migrated when fields are added.
 //
 // Version 1 is frozen: it describes stores already on a device and must not

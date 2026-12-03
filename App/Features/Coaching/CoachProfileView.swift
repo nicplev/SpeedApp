@@ -26,6 +26,7 @@ struct CoachProfileView: View {
                 if let reason = profile.explanation { Text(reason) }
                 if let latest = profile.latest { NavigationLink("Open latest run") { RunDetailView(run: latest) } }
             }
+            PilotUploadSection(athlete: athlete, connection: connection)
             if facts.phases.isEmpty, let run = profile.latest {
                 if run.comparisonEligible, let time = run.split20 {
                     Section("Baseline recording") {
@@ -120,13 +121,15 @@ struct CoachProfileView: View {
                 Task { @MainActor in
                     defer { busy = false }
                     do {
-                        let result = try await CoachService.draft(for: facts, connection: connection)
+                        let athleteID = connection.isFirebasePilot ? try PilotSummary.identity(for: athlete).id : nil
+                        let result = try await CoachService.draft(for: facts, connection: connection,
+                                                                 athleteID: athleteID, runID: profile.latest?.uuid)
                         draft = result; submitted = facts; message = "Draft ready for coach review."
                     } catch { message = error.localizedDescription }
                 }
             }
         } message: {
-            Text("Send the three latest and median split times, comparison counts and \(facts.anglesAt5m.count) projected angle readings to \(connection?.endpoint.host ?? "your pilot") and OpenAI? Athlete identity, notes, raw pose and video stay on this device.")
+            Text("Send the three latest and median split times, comparison counts and \(facts.anglesAt5m.count) projected angle readings to \(connection?.endpoint.host ?? "your pilot") and OpenAI? \(connection?.isFirebasePilot == true ? "Firebase saves the evidence and draft with athlete and run reference codes. OpenAI receives only the measurements." : "The request contains only measurements.")")
         }
     }
 

@@ -1,0 +1,33 @@
+name: Firebase pilot tests
+on:
+  pull_request:
+    paths:
+      - 'Services/coach-profile/**'
+      - 'firebase.json'
+      - 'firestore.*'
+      - '.github/workflows/firebase-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: Services/coach-profile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --prefix Services/coach-profile
+      - name: Run Firestore and HTTP integration tests with fictional records
+        run: |
+          printf '%s\n' 'OPENAI_API_KEY=emulator-fixture' > Services/coach-profile/.secret.local
+          npx --yes firebase-tools@15.19.0 emulators:exec --project demo-speedapp --only firestore,functions 'node --test Services/coach-profile/*.test.mjs'
+        env:
+          SPEEDAPP_FUNCTIONS_EMULATOR: http://127.0.0.1:5001/demo-speedapp/australia-southeast2

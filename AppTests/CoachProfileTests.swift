@@ -93,3 +93,27 @@ func profileTransport() async throws {
         }
     }
 }
+
+@MainActor
+@Test("Firebase upload keeps stable records and sends the selected fields only")
+func firebaseSummaryShape() throws {
+    let athlete = Athlete(name: "Fixture")
+    athlete.notes = "private"
+    let identity = try PilotSummary.identity(for: athlete)
+    athlete.name = "Renamed"
+    #expect(try PilotSummary.identity(for: athlete).id == identity.id)
+    let run = Run(frameRate:240,width:1920,height:1080)
+    run.split5 = 1.4
+    run.note = "private note"
+    let summary = PilotSummary(athlete:identity,run:try PilotSummary.makeRun(run))
+    let data = try JSONEncoder().encode(summary)
+    let object = try #require(JSONSerialization.jsonObject(with:data) as? [String:Any])
+    #expect(Set(object.keys) == ["version","athlete","run"])
+    #expect(identity.id.count == 64)
+    let detail = try #require(object["run"] as? [String:Any])
+    #expect(detail["gateFromZero"] as? [String:Double] == [:])
+    #expect(detail["movement"] as? [String:Double] == ["at5":1.4])
+    #expect(!String(decoding:data,as:UTF8.self).contains("private"))
+    #expect(try CoachConnection(address:CoachConnection.firebaseProfile,token:"fixture").isFirebasePilot)
+    #expect(!(try CoachConnection(address:"https://elsewhere.example",token:"fixture").isFirebasePilot))
+}
