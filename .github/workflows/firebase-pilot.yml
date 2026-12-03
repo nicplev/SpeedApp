@@ -27,10 +27,10 @@ jobs:
       - run: npm ci --prefix Services/coach-profile
       - name: Discover HTTPS functions using the deployed Firebase SDK
         working-directory: Services/coach-profile
-        run: FUNCTIONS_MANIFEST_OUTPUT_PATH="$PWD/functions.yaml" node node_modules/firebase-functions/lib/bin/firebase-functions.js
+        run: FUNCTIONS_MANIFEST_OUTPUT_PATH="$RUNNER_TEMP/speedapp-functions-manifest.json" node node_modules/firebase-functions/lib/bin/firebase-functions.js
       - name: Run Firestore and HTTP integration tests with fictional records
         run: |
           printf '%s\n' 'OPENAI_API_KEY=emulator-fixture' > Services/coach-profile/.secret.local
-          timeout --kill-after=10s 180s npx --yes firebase-tools@15.19.0 emulators:exec --project demo-speedapp --only firestore,functions 'node --test Services/coach-profile/*.test.mjs' || { code=$?; tail -100 firebase-debug.log firestore-debug.log; exit "$code"; }
+          timeout --kill-after=10s 180s npx --yes firebase-tools@15.19.0 emulators:exec --project demo-speedapp --only firestore,functions 'node --test Services/coach-profile/*.test.mjs' || { code=$?; tail -n 100 firebase-debug.log firestore-debug.log; exit "$code"; }
         env:
           SPEEDAPP_FUNCTIONS_EMULATOR: http://127.0.0.1:5001/demo-speedapp/australia-southeast2
