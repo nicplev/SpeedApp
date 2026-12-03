@@ -23,7 +23,7 @@ struct SettingsView: View {
                 Text(poseModelNote)
             }
             Section("Coaching") {
-                NavigationLink("AI pilot connection") { CoachConnectionSettings() }
+                NavigationLink("Pilot connection") { CoachConnectionSettings() }
             }
             Section("How the numbers are made") {
                 NavigationLink("PSR Formula") {
@@ -52,7 +52,7 @@ struct SettingsView: View {
                 LabeledContent("Formula version", value: PSRFormula.version)
                 LabeledContent("Contact definition", value: ContactDefinition.current.version)
             } footer: {
-                Text("Runs and recordings stay on this iPhone. Generating an optional AI draft sends the selected measurement summary to your configured pilot and OpenAI.")
+                Text("Video and raw pose stay on this iPhone. From an athlete’s profile you can save their name, timing and gate summaries to Firebase. Generating an AI draft sends selected measurements to OpenAI and saves the draft in the Firebase pilot when connected.")
             }
         }
         .navigationTitle("Settings")

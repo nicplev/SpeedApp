@@ -41,6 +41,12 @@ struct FieldWorkflowTests {
         defer { try? FileManager.default.removeItem(at: zip) }
         #expect(try Data(contentsOf: zip).prefix(2) == Data([0x50,0x4b]))
         let run = try #require(model.makeRun())
+        let upload = try PilotSummary.makeRun(run)
+        #expect(upload.gateFromZero.at5 == gates.at5)
+        #expect(upload.gateFromZero.at20 == gates.at20)
+        #expect(upload.cameraFromZero.at5 == trial.interval(from:0,to:5))
+        #expect(upload.cameraFlying.tenToTwenty == trial.interval(from:10,to:20))
+        #expect(upload.movement.at5 == run.split5)
         let container = try ModelContainer(for: Athlete.self, Run.self, TestSession.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         container.mainContext.insert(run)

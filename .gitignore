@@ -24,3 +24,12 @@ __pycache__/
 # The exported YOLO pose model: 40 MB, AGPL-3.0, and rebuilt by
 # Tools/yolo/export.sh. Kept out so it is never published by accident.
 App/Resources/*.mlpackage
+
+# Firebase tooling and local credentials
+.firebase/
+node_modules/
+firebase-debug*.log
+firestore-debug*.log
+.env
+.env.*
+.secret.local

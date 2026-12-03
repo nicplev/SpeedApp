@@ -10,36 +10,42 @@ Open **Athletes → athlete → Athlete profile** for the latest recorded sprint
 
 The comparison uses up to eight earlier eligible runs within 84 days, with at least two prior runs. Start, surface, footwear and wind must be recorded and match exactly. Capture profile, analysis version and pose model must also match. A flagged, synthetic or incomplete latest run produces an explanation. Where evidence exists, up to four 2D angles at the latest 5 m crossing are available for frame inspection.
 
-## New hosted pilot
+## Firebase pilot
 
-Use a dedicated SpeedApp Google Cloud project with Cloud Run in Melbourne (australia-southeast2), Secret Manager and a dedicated OpenAI API project. The device connects only when a coach reviews the measurements and taps **Send and generate**. The host receives a coach token and measurement summary. It forwards only the measurement summary to the OpenAI Responses API. Melbourne is the relay location. Confirm OpenAI processing and retention settings for the pilot accounts separately. Requests set store to false. Standard provider abuse-monitoring policies can still apply.
+The dedicated project is [SpeedApp Pilot AU](https://console.firebase.google.com/project/speedapp-pilot-au/overview). Firestore Standard (native mode) and the two second-generation HTTPS functions target Melbourne, `australia-southeast2`. The iOS development bundle is `com.nicplev.sprintanalysis.dev`. The app uses HTTPS with a coach invitation stored in the iOS Keychain. Both cloud actions are optional.
 
-| Stage | Work | Completion check |
+| Coach action | Firebase record | OpenAI input |
 | --- | --- | --- |
-| Provision | Select the billing owner, OpenAI project and an available model supporting strict structured output. Use separate secrets for the project API key and a comma-separated set of individually generated coach tokens of at least 32 characters. Grant the runtime service account read access to those two secrets. | Administrator can rotate one invitation and roll out a new secret version. No provider key on phones or in source control. |
-| Deploy pilot | Build the Dockerfile in Services/coach-profile. Deploy as a Cloud Run HTTPS service, zero minimum instances, one maximum instance and concurrency two. Map the two secrets to OPENAI_API_KEY and COACH_TOKENS, and set OPENAI_MODEL. Allow HTTPS clients to reach the service. The application authenticates each profile request. | Anonymous requests return 401. An invited phone can reach /v1/profile. Keep the URL and individual token together in iOS Settings → AI pilot connection. |
-| Dry run | Use a fictional athlete and three comparable runs. Exercise a faster phase, slower phase, equal phases, missing angles, quota exhaustion and an upstream outage. | All AI choices link to measured evidence. Failure leaves the local profile and footage available. Check cloud logs for absence of payloads and secrets. |
-| Coach trial | Begin with two invited coaches. Review the athlete consent process and cloud processing notice before using real data. Each coach compares the local observation and AI selection with their own interpretation and records corrections against deidentified trial codes. | Record unsupported conclusions, altered decisions, coach usefulness, cost per successful draft and response time. Any unsupported direction, invented metric or identity disclosure blocks expansion. |
-| Scale decision | Review findings with the billing owner and coaches. Move to managed identity, a shared durable quota and versioned model evaluations before wider enrolment. | Explicit decision to expand, revise or stop. Retain access to the local workflow for all three outcomes. |
+| Save athlete and run summaries | Athlete name and a stable device-generated reference. Each saved run includes run and session references, capture time, movement-start splits, camera intervals from the 0 m plane, available 5–10 and 10–20 m camera intervals, gate splits, peak speed, flags, model, analysis version and demo status. Missing stations stay empty. | None |
+| Send and generate | Latest and median phase times, sample counts, available projected angles, model, checked selections and athlete/run references. | Numeric and enumerated evidence only. The Responses request uses structured outputs and `store: false`. |
 
-### Deployment inputs and cost
+The two clock origins are explicit so gate comparisons use the matched camera crossing. Videos, raw landmarks, notes and date of birth stay on the phone. OpenAI processing location and provider retention depend on the OpenAI project settings. A Melbourne Firebase location establishes the Google hosting location only.
 
-The pilot needs a billing-enabled Google Cloud project, an OpenAI project key with an approved model, an owner-set budget, and the initial coach list. Keep these values in the hosting and secret consoles. Use provider usage alerts and check billing daily during the first trial. The service admits ten provider attempts per coach per UTC day per running process and at most two concurrent requests, with an 8 KiB input limit and a 900-token output limit. A process restart resets the in-memory counter. Budget alerts and maximum instances do not create a hard dollar cap. If a hard cap is required, put a persistent atomic quota in front of generation before admitting real users.
+### Deploy
 
-Deploy from the Services/coach-profile directory so the build context contains only the service. No athlete database is needed on the host. The service has no athlete-record persistence and logs no request bodies. Issue each coach a distinct random token using an approved credential manager. Retiring a token requires a new revision using the updated secret and removing traffic from the previous revision. Run the first paid request with synthetic values and check usage in the selected OpenAI project.
+1. Link billing and select Blaze in the [project billing console](https://console.firebase.google.com/project/speedapp-pilot-au/usage/details). Set billing alerts for the pilot.
+2. From the repository root, run `npm ci --prefix Services/coach-profile`. Deploy the database rules and summary endpoint with `firebase deploy --project speedapp-pilot-au --only firestore,functions:speedapp:speedAppData`.
+3. Create `OPENAI_API_KEY` in the [project's Secret Manager](https://console.cloud.google.com/security/secret-manager?project=speedapp-pilot-au), or enter the value at the hidden prompt from `firebase functions:secrets:set OPENAI_API_KEY --project speedapp-pilot-au`. Use a SpeedApp OpenAI project key. Deploy the AI endpoint with `firebase deploy --project speedapp-pilot-au --only functions:speedapp:speedAppProfile`. The default model is `gpt-4.1-mini-2025-04-14`. To change it, set `OPENAI_MODEL` in the Functions environment and verify the evidence tests.
+4. Use the dedicated service accounts `speedapp-data` and `speedapp-profile` in this project. Each needs `roles/datastore.user`. Grant `roles/secretmanager.secretAccessor` on `OPENAI_API_KEY` to `speedapp-profile` only among the function runtimes. The functions accept public HTTPS connections and check the coach invitation on each call. Firestore rules deny direct device access. Review deployed IAM and logs before onboarding coaches.
 
-### Data and model contract
+### Invite a coach
 
-The client sends three phase IDs, latest and median times in milliseconds, prior sample counts, and optionally joint, side and whole degrees at the 5 m crossing. No athlete or run identifier, name, date, coach notes, images, video, raw keypoints or credentials from the OpenAI project are present in the measurement payload. IP addresses and request timing can be present in hosting access logs.
+Generate a unique 43-character URL-safe random token in a password manager and share it privately with the coach. Use an administrator workstation with Google Application Default Credentials authorized for the SpeedApp database. In zsh, register the token without including it in command history:
 
-The model selects references to a faster and a slower phase where available, a repeatable experiment and optionally a joint to inspect. The service and the device cross-check the selections against the numbers. Text and values shown to the coach come from the app. Angles can prompt frame review; they cannot set the strength or development label. The local profile is available without a host or a model response.
+```zsh
+read -rs 'pilot_invite?Paste the coach token: '
+printf '%s' "$pilot_invite" | node Services/coach-profile/invite.mjs coach-01
+unset pilot_invite
+```
 
-### Verification
+The invite document ID is the SHA-256 digest. The coach ID owns the records and must be unique per coach. Register a new invitation with the same coach ID to rotate access, then disable the previous invite using `enabled: false` in Firestore. The administrator script creates a new record and rejects an existing token. On the phone, open **Settings → Pilot connection**, use the prefilled SpeedApp endpoint, enter the invitation and save.
 
-    swift test --package-path Packages/SprintCore
-    node --test Services/coach-profile/server.test.mjs
-    xcodebuild test -project SprintApp.xcodeproj -scheme FieldPilotTests -destination 'platform=iOS Simulator,id=YOUR_SIMULATOR_UDID' -parallel-testing-enabled NO
+### Verify with fictional data
 
-The test suite covers the local profile, cohort exclusions, landmark withholding, model payload shape, provider request format, unsupported output, refusal, token access and quota behaviour. The simulator tests attach screenshots of the two real views with synthetic examples. A successful live provider and phone round trip belongs to the hosted dry run.
+Open **Athletes → athlete → Athlete profile → Save athlete and run summaries**. In Firestore open `coaches/{coachId}/athletes/{athleteId}/runs/{runId}`. Check a matched 0/5/10/20 m trial, a missing gate and a corrected gate, then repeat the save and verify the same document was updated. Saving is explicit per athlete. The cloud copy persists until an administrator deletes it. Delete run subcollections, the athlete document and linked coach profile documents when removing pilot data.
 
-[Cloud Run regions](https://cloud.google.com/run/docs/locations) · [Cloud Run secrets](https://cloud.google.com/run/docs/configuring/services/secrets) · [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data)
+Generate a draft from three eligible comparable sprints. The service stores successful drafts at `coaches/{coachId}/profiles/{evidenceHash}`; a matching repeat request reuses the saved draft. Firestore transactions limit new provider attempts to ten per coach per UTC day across instances and restarts. Failed provider attempts count. Each function scales to zero with at most two instances and two concurrent requests per instance. Billing alerts and instance bounds do not guarantee a spending cap.
+
+Run the iOS suite with the `FieldPilotTests` scheme. The Firebase pilot GitHub workflow runs the Node 24 tests against the Functions and Firestore emulators under the isolated `demo-speedapp` project. For live sign-off, verify invite revocation, coach isolation, one synthetic phone-to-OpenAI round trip, matched gate values and provider usage. Track sign-off in [issue 11](https://github.com/nicplev/SpeedApp/issues/11).
+
+[Firebase Functions regions](https://firebase.google.com/docs/functions/locations) · [Firestore locations](https://firebase.google.com/docs/firestore/locations) · [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data)

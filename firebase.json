@@ -1,0 +1,25 @@
+{
+  "firestore": {
+    "database": "(default)",
+    "location": "australia-southeast2",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "functions": [
+    {
+      "source": "Services/coach-profile",
+      "codebase": "speedapp",
+      "runtime": "nodejs24",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.test.mjs",
+        "Dockerfile",
+        ".env*",
+        ".secret.local",
+        "*-debug.log",
+        "invite.mjs"
+      ]
+    }
+  ]
+}
