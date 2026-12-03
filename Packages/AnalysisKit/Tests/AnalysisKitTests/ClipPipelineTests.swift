@@ -70,6 +70,31 @@ struct ClipPipelineTests {
         }
     }
 
+    @Test("An athlete who stands tall before the run has their height read with the timing")
+    func standingHeight() throws {
+        let scene = SyntheticClip.scene
+        let track = scene.poseTrack(standingHeight: 1.78)
+        let output = try TimingPipeline.measure(
+            track: track,
+            keypoints: Set(KeypointName.allCases),
+            calibration: try Self.calibration()
+        )
+        let estimate = try #require(output.standingHeight)
+        // A 540-line picture: one pixel is 2.6 cm, the reading is better.
+        #expect(abs(estimate.height - 1.78) < 0.01)
+        // Only the stand before the start is read, never the run.
+        #expect(estimate.duration < output.timing.start.time)
+
+        // The usual clip opens with the athlete already set: no reading.
+        let plain = try TimingPipeline.measure(
+            track: scene.poseTrack(),
+            keypoints: [.midHip],
+            calibration: try Self.calibration()
+        )
+        #expect(plain.standingHeight == nil)
+        #expect(plain.timing.splits == output.timing.splits)
+    }
+
     @Test("A frame missing from the file is flagged, and the time still holds")
     func droppedFrame() async throws {
         let url = Self.temporaryURL("dropped")

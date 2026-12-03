@@ -13,6 +13,9 @@ public struct LiveSample: Sendable, Hashable {
     public let hip: Point2D?
     /// Hip position down the lane in metres, or nil if no athlete was found.
     public let along: Double?
+    /// Every body point the pose model returned for this look, for reading
+    /// the athlete's standing height. Nil if no athlete was found.
+    public let pose: PoseFrame?
 }
 
 /// Takes an occasional frame from the camera and says where the athlete is.
@@ -97,7 +100,12 @@ public final class LiveAthleteMonitor: @unchecked Sendable {
                 lastHipX = nextHipX
                 busy = false
             }
-            handler(LiveSample(time: CMTimeGetSeconds(time), hip: hip, along: along))
+            handler(LiveSample(
+                time: CMTimeGetSeconds(time),
+                hip: hip,
+                along: along,
+                pose: hip == nil ? nil : pose
+            ))
         }
     }
 

@@ -16,6 +16,9 @@ enum DemoScene {
     /// before going, so the demo shows Ready before the run.
     static let liveScene = SyntheticScene(imageWidth: 1920, imageHeight: 1080, focal: 1371, runStart: 2.5)
 
+    /// How tall the drawn athlete is, in metres.
+    static let athleteHeight = 1.78
+
     static func still() -> CGImage? {
         let width = Int(scene.imageWidth)
         let height = Int(scene.imageHeight)

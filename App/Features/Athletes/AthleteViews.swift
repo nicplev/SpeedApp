@@ -97,7 +97,7 @@ struct AthleteEditorView: View {
             } header: {
                 Text("Measurements")
             } footer: {
-                Text("Leg length lets the report show step length relative to the athlete's own legs. Measure it once, standing, from the hip bone to the floor.")
+                Text("Height can be left empty. When the athlete stands tall and still at the start before a run, it is read from the video and offered on the result. Leg length lets the report show step length relative to the athlete's own legs. Measure it once, standing, from the hip bone to the floor.")
             }
             Section("Notes") {
                 TextField("Notes", text: $notes, axis: .vertical)

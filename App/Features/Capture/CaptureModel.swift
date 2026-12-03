@@ -13,6 +13,9 @@ struct StoredResult: Codable {
     var timing: TimingResult
     var quality: RunQuality
     var analysisVersion: String
+    /// The athlete's height as read from the video, if they stood tall
+    /// before the run. Missing from results stored before this was added.
+    var standingHeight: StandingHeightEstimate?
 }
 
 /// State for one test session, from choosing a profile to the result.
@@ -98,6 +101,14 @@ final class CaptureModel {
     private var liveMonitor: LiveAthleteMonitor?
     private var startedByHand = false
     private var demoTask: Task<Void, Never>?
+    /// What the live look saw of the athlete before the recording began.
+    /// The clip opens with the athlete already set, so this is where they
+    /// are most likely to have stood tall.
+    private var liveFrames: [PoseFrame] = []
+    /// The best height reading from live frames already dropped.
+    private var liveHeight: StandingHeightEstimate?
+    /// About a minute of live looks.
+    private static let liveFrameLimit = 900
 
     init() {
         profile = capabilities.defaultProfile
@@ -385,10 +396,34 @@ final class CaptureModel {
             return
         }
         liveHip = sample.hip
+        if !isRecording, let pose = sample.pose {
+            keepForHeight(pose)
+        }
         guard isAutomatic, !startedByHand else {
             return
         }
         apply(monitor.update(time: sample.time, along: sample.along))
+    }
+
+    /// Keeps a live look for reading the athlete's height later. When the
+    /// wait is long, the older half is read now and dropped.
+    private func keepForHeight(_ pose: PoseFrame) {
+        liveFrames.append(pose)
+        guard liveFrames.count > Self.liveFrameLimit else {
+            return
+        }
+        liveHeight = heightFromLiveLook()
+        liveFrames.removeFirst(Self.liveFrameLimit / 2)
+    }
+
+    /// The athlete's height from the live looks before this run, if they
+    /// stood tall and still in any of them.
+    private func heightFromLiveLook() -> StandingHeightEstimate? {
+        guard let calibration else {
+            return liveHeight
+        }
+        let recent = StandingHeightEstimator().estimate(frames: liveFrames, calibration: calibration)
+        return StandingHeightEstimate.longer(liveHeight, recent)
     }
 
     private func apply(_ action: RunMonitor.Action) {
@@ -484,7 +519,7 @@ final class CaptureModel {
                 try? sidecar.write(toFolder: folder)
             }
             let pipeline = TimingPipeline(estimator: try PoseModelChoice.current.makeEstimator())
-            let result = try await pipeline.run(
+            var result = try await pipeline.run(
                 clip: recorded.url,
                 calibration: calibration,
                 phoneMoved: phoneMoved,
@@ -496,6 +531,9 @@ final class CaptureModel {
                     }
                 }
             )
+            // The clip rarely shows the athlete upright; the live look
+            // before Ready usually does.
+            result.standingHeight = StandingHeightEstimate.longer(result.standingHeight, heightFromLiveLook())
             store(result)
             output = result
             stage = .result
@@ -527,7 +565,12 @@ final class CaptureModel {
         if let data = try? encoder.encode(result.track) {
             try? data.write(to: RunFiles.pose(in: folder))
         }
-        let stored = StoredResult(timing: result.timing, quality: result.quality, analysisVersion: result.analysisVersion)
+        let stored = StoredResult(
+            timing: result.timing,
+            quality: result.quality,
+            analysisVersion: result.analysisVersion,
+            standingHeight: result.standingHeight
+        )
         if let data = try? encoder.encode(stored) {
             try? data.write(to: RunFiles.result(in: folder))
         }
@@ -591,8 +634,15 @@ final class CaptureModel {
             progress = Double(step) / 8
         }
         do {
+            // The drawn athlete stands tall for a second and a half before
+            // getting set, so the demo shows a height reading too.
             let result = try TimingPipeline.measure(
-                track: DemoScene.liveScene.poseTrack(duration: 6.4, estimatorID: "synthetic-demo"),
+                track: DemoScene.liveScene.poseTrack(
+                    duration: 6.4,
+                    standingHeight: DemoScene.athleteHeight,
+                    standingUntil: 1.5,
+                    estimatorID: "synthetic-demo"
+                ),
                 keypoints: [.midHip],
                 calibration: calibration
             )
@@ -651,6 +701,8 @@ final class CaptureModel {
         startedByHand = false
         liveHip = nil
         isRecording = false
+        liveFrames = []
+        liveHeight = nil
     }
 
     /// Back to the run screen for another attempt in the same session.
