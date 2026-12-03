@@ -149,7 +149,7 @@ BEFORE YOU LEAVE THE TRACK
 AT HOME
 
 ☐ Plug the phone into the Mac
-☐ Finder, click the iPhone, Files, Sprint Analysis
+☐ Finder, click the iPhone, Files, Baseline
 ☐ Drag the FieldClips folder onto the Mac
 ☐ Do NOT use AirDrop or Photos for the clips. They can re-encode the video.
 ☐ Tell me where the folder is, and send me this checklist with the times and answers filled in

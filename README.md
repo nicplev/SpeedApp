@@ -1,4 +1,4 @@
-# Sprint Analysis + Timer
+# Baseline
 
 Native iPhone app. A phone on a tripod records a 20 m acceleration, and the app times it and explains it. Everything runs and stays on the phone.
 
@@ -73,7 +73,7 @@ PoseKit and AnalysisKit also build for macOS (`swift build` in either folder), s
 
 ## Getting clips off the phone
 
-Settings, Field Recording saves each clip as a folder holding `video.mov` and `capture.json` (every frame's timestamp, dropped and repeated frame counts, field of view, exposure, how level the phone was). Copy the folders with Finder, or in the Files app under On My iPhone, Sprint Analysis, FieldClips.
+Settings, Field Recording saves each clip as a folder holding `video.mov` and `capture.json` (every frame's timestamp, dropped and repeated frame counts, field of view, exposure, how level the phone was). Copy the folders with Finder, or in the Files app under On My iPhone, Baseline, FieldClips.
 
 ## Check the maths without Swift
 
