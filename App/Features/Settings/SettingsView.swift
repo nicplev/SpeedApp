@@ -22,6 +22,9 @@ struct SettingsView: View {
             } footer: {
                 Text(poseModelNote)
             }
+            Section("Coaching") {
+                NavigationLink("AI pilot connection") { CoachConnectionSettings() }
+            }
             Section("How the numbers are made") {
                 NavigationLink("PSR Formula") {
                     FormulaView()
@@ -49,7 +52,7 @@ struct SettingsView: View {
                 LabeledContent("Formula version", value: PSRFormula.version)
                 LabeledContent("Contact definition", value: ContactDefinition.current.version)
             } footer: {
-                Text("Everything is stored on this iPhone. There is no account and nothing is uploaded.")
+                Text("Runs and recordings stay on this iPhone. Generating an optional AI draft sends the selected measurement summary to your configured pilot and OpenAI.")
             }
         }
         .navigationTitle("Settings")

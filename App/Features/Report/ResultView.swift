@@ -38,6 +38,12 @@ struct ResultView: View {
                     profile: model.profile.rawValue, excluding: model.trial?.id) {
                     Section("This session") { SessionAdviceRow(advice: advice) }
                 }
+                Section("Movement") {
+                    NavigationLink("Review limb angles") {
+                        MovementDestination(folderName: model.folderName, timing: output.timing, demo: model.isDemo, liveTrack: output.track)
+                    }
+                }
+
                 TimingReportSections(
                     timing: output.timing,
                     quality: output.quality,
@@ -191,9 +197,7 @@ struct TimingReportSections: View {
         }
 
 
-        Section("Movement analysis") {
-            Text("Contact, flight and joint angles require separate validation. This report provides timing and hip speed.")
-        }
+
     }
 
     private func calibrationText(_ kind: CalibrationKind) -> String {

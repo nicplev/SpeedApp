@@ -164,6 +164,9 @@ struct AthleteDetailView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink("Athlete profile") { CoachProfileView(athlete: athlete) }
+            }
             Section("Measurements") {
                 LabeledContent("Height", value: Format.centimetres(athlete.heightM))
                 LabeledContent("Leg length", value: Format.centimetres(athlete.legLengthM))

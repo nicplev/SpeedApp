@@ -19,10 +19,9 @@ public enum ProjectedAngles {
         var rows = ["frame,pts_s,estimator,side,knee_flexion_2d_deg,elbow_flexion_2d_deg"]
         for (index, frame) in track.frames.enumerated() {
             for left in [true, false] {
-                let knee = flexion(frame, proximal: left ? .leftHip : .rightHip, joint: left ? .leftKnee : .rightKnee,
-                                   distal: left ? .leftAnkle : .rightAnkle)
-                let elbow = flexion(frame, proximal: left ? .leftShoulder : .rightShoulder, joint: left ? .leftElbow : .rightElbow,
-                                    distal: left ? .leftWrist : .rightWrist)
+                let side: LimbSide = left ? .left : .right
+                let knee = reading(frame, joint: .knee, side: side)?.degrees
+                let elbow = reading(frame, joint: .elbow, side: side)?.degrees
                 rows.append([String(index), String(frame.time), TrialCSV.textField(track.estimatorID), left ? "left" : "right",
                              TrialCSV.number(knee), TrialCSV.number(elbow)].joined(separator: ","))
             }

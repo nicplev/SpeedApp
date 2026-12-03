@@ -100,6 +100,9 @@ struct RunDetailView: View {
                 }
             }
 
+            Section("Movement") {
+                NavigationLink("Review limb angles") { ArchivedMovement(run: run) }
+            }
             if let stored {
                 TimingReportSections(
                     timing: stored.timing,
