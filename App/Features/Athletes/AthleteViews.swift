@@ -159,7 +159,7 @@ struct AthleteDetailView: View {
     }
 
     private var baseline: Run? {
-        athlete.runs.first { $0.uuid == athlete.baselineRunID }
+        athlete.runs.first { $0.uuid == athlete.baselineRunID && $0.comparisonEligible }
     }
 
     var body: some View {
@@ -184,7 +184,7 @@ struct AthleteDetailView: View {
                         .swipeActions(edge: .leading) {
                             // A run known to be slower than a sprint is a
                             // different way of running: not a baseline.
-                            if run.intensityReading?.canBeBaseline ?? true {
+                            if run.comparisonEligible && (run.intensityReading?.canBeBaseline ?? false) {
                                 Button("Set as Baseline", systemImage: "flag") {
                                     athlete.baselineRunID = run.uuid
                                 }
@@ -225,7 +225,9 @@ private struct RunRow: View {
     }
 
     private var change: BaselineChange? {
-        guard let baseline, baseline.uuid != run.uuid,
+        guard let baseline, baseline.uuid != run.uuid, run.comparisonEligible, baseline.comparisonEligible,
+              run.poseModelID == baseline.poseModelID, run.analysisVersion == baseline.analysisVersion,
+              run.session?.profileRaw == baseline.session?.profileRaw,
               let from = baseline.split20, let to = run.split20,
               // Only a sprint is compared with the baseline, and only when
               // the two were run like for like.

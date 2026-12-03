@@ -145,7 +145,7 @@ extension RunFlag {
     /// cannot set a best.
     public var affectsTiming: Bool {
         switch self {
-        case .uncalibrated, .phoneMoved, .framesDropped, .framesRepeated,
+        case .trackingGap, .uncalibrated, .phoneMoved, .framesDropped, .framesRepeated,
              .implausibleSpeed, .implausibleAcceleration, .speedCurveMismatch:
             return true
         case .singleLineCalibration, .belowMinimumFrameRate, .lowLight:

@@ -6,6 +6,7 @@ import Foundation
 import Observation
 import PoseKit
 import SprintCore
+import UIKit
 
 /// What is kept beside a run so its report can be shown again later without
 /// re-analysing the clip.
@@ -91,6 +92,11 @@ final class CaptureModel {
     var clip: RecordedClip?
     var output: PipelineOutput?
     var folderName: String?
+    var trial: FieldTrial?
+    private var frozenPNG: Data?
+    private var frozenGeometry: CalibrationGeometry?
+    private var interrupted = false
+    private var captureChoice = PoseModelChoice.current
     var isSaved = false
     var errorMessage: String?
     /// Something worth telling the coach that is not an error.
@@ -221,6 +227,8 @@ final class CaptureModel {
         clearMarks()
         if isDemo {
             calibrationStill = DemoScene.still()
+            frozenGeometry = geometry
+            frozenPNG = calibrationStill.flatMap { UIImage(cgImage: $0).pngData() }
             return
         }
         let wasOpen = cameraIsOpen
@@ -230,10 +238,13 @@ final class CaptureModel {
             // exposure and focus.
             try? await Task.sleep(for: .milliseconds(600))
         }
+        stillness.markCalibrated()
+        frozenGeometry = geometry
         var image = await camera.captureStill()
         if image == nil {
             image = await camera.captureStill()
         }
+        frozenPNG = image.flatMap { UIImage(cgImage: $0).pngData() }
         calibrationStill = image
         if image == nil, errorMessage == nil {
             errorMessage = "No picture arrived from the camera. Try again."
@@ -289,6 +300,8 @@ final class CaptureModel {
     }
 
     func clearMarks() {
+        frozenPNG = nil
+        frozenGeometry = nil
         marks = []
         calibration = nil
         calibrationCheck = nil
@@ -312,10 +325,10 @@ final class CaptureModel {
     /// Accepts the calibration, starts watching for a bumped tripod, and
     /// makes the record of this tripod position that its runs will share.
     func acceptCalibration() {
-        guard let calibration else {
+        guard let calibration, canAcceptCalibration else {
+            errorMessage = "Check the marker fit and level the tripod. Retake the picture if the camera has moved."
             return
         }
-        stillness.markCalibrated()
         calibratedAt = Date()
         let record = TestSession(
             profile: isDemo ? .minimum : profile,
@@ -332,7 +345,19 @@ final class CaptureModel {
     /// True when the same calibration can be used for another run: there is
     /// one, and the phone has not moved since it was accepted.
     var canReuseCalibration: Bool {
-        calibration != nil && !stillness.state.movedSinceCalibration
+        session != nil && canAcceptCalibration
+    }
+
+    private var geometry: CalibrationGeometry {
+        CalibrationGeometry(profile: profile, laneWidth: laneWidth, cameraID: camera.captureDevice?.uniqueID ?? "demo",
+            width: isDemo ? imageWidth : Int(camera.videoSize.width), height: isDemo ? imageHeight : Int(camera.videoSize.height),
+            fieldOfView: camera.fieldOfViewDegrees, zoom: Double(camera.captureDevice?.videoZoomFactor ?? 1))
+    }
+
+    var canAcceptCalibration: Bool {
+        let motion = stillness.state
+        return calibrationStill != nil && calibrationCheck?.verdict == .good && frozenGeometry == geometry &&
+            (isDemo || (motion.isAvailable && motion.isLevel && !motion.movedSinceCalibration))
     }
 
     /// Straight to the run screen with the calibration already in hand.
@@ -347,12 +372,17 @@ final class CaptureModel {
     /// The app cannot watch the motion sensors while it is in the
     /// background, so a calibration does not survive a trip there.
     func invalidateCalibration() {
-        guard stage == .setup else {
+        frozenGeometry = nil
+        if isRecording {
+            interrupted = true
             return
         }
+        if stage == .result || stage == .processing { return }
+        stopWatching()
         clearMarks()
         calibrationStill = nil
-        stillness.stop()
+        if stage == .run { stage = .calibrate }
+        if stage == .setup { stillness.stop() }
     }
 
     // MARK: - Watching the athlete
@@ -465,18 +495,20 @@ final class CaptureModel {
         guard !isRecording else {
             return
         }
+        guard canReuseCalibration else {
+            errorMessage = "The camera setup has changed. Retake the calibration picture."
+            return
+        }
         do {
-            let name = UUID().uuidString
-            let folder = try RunFiles.folder(named: name)
+            let folder = try beginAttempt()
             try camera.lockPicture()
             try camera.startRecording(to: RunFiles.video(in: folder))
             attitudeAtStart = stillness.state
-            folderName = name
             isSaved = false
             isRecording = true
             errorMessage = nil
         } catch {
-            errorMessage = "Recording could not start."
+            fail("Recording could not start. " + error.localizedDescription)
         }
     }
 
@@ -487,7 +519,8 @@ final class CaptureModel {
             return
         }
         camera.discardRecording()
-        removeRunFolder()
+        endAttempt(.cancelled, reason: "No run followed Ready.")
+        releaseAttempt()
         try? camera.useShortShutter()
     }
 
@@ -500,25 +533,25 @@ final class CaptureModel {
         stage = .processing
         progress = 0
         let motion = stillness.state
-        let phoneMoved = motion.movedSinceCalibration
+        let phoneMoved = interrupted || motion.movedSinceCalibration
         do {
             let recorded = try await camera.stopRecording()
             clip = recorded
             // Let exposure and focus adapt again before the next run.
             try? camera.useShortShutter()
-            let folder = folderName.flatMap { try? RunFiles.folder(named: $0) }
-            if let folder {
+            let folder = try attemptFolder()
+            do {
                 // The recording's own facts go beside the video straight
                 // away, so the clip is usable even if analysis fails.
                 let sidecar = CaptureSidecar(
                     clip: recorded,
                     rollDegrees: motion.isAvailable ? attitudeAtStart?.rollDegrees : nil,
                     pitchDegrees: motion.isAvailable ? attitudeAtStart?.pitchDegrees : nil,
-                    phoneMoved: motion.isAvailable ? phoneMoved : nil
+                    phoneMoved: phoneMoved ? true : (motion.isAvailable ? false : nil)
                 )
-                try? sidecar.write(toFolder: folder)
+                try sidecar.write(toFolder: folder)
             }
-            let pipeline = TimingPipeline(estimator: try PoseModelChoice.current.makeEstimator())
+            let pipeline = TimingPipeline(estimator: try captureChoice.makeEstimator())
             var result = try await pipeline.run(
                 clip: recorded.url,
                 calibration: calibration,
@@ -534,7 +567,7 @@ final class CaptureModel {
             // The clip rarely shows the athlete upright; the live look
             // before Ready usually does.
             result.standingHeight = StandingHeightEstimate.longer(result.standingHeight, heightFromLiveLook())
-            store(result)
+            try store(result)
             output = result
             stage = .result
         } catch let error as TimingError {
@@ -544,45 +577,83 @@ final class CaptureModel {
         } catch let error as YOLOPoseError {
             fail(error.description)
         } catch {
-            fail("This run could not be analysed.")
+            fail("Analysis or file save failed. " + error.localizedDescription)
         }
     }
 
     /// Keeps the markers, the pose track and the result beside the video, so
     /// the run can be shown again, re-calibrated or re-measured without
     /// running the pose model.
-    private func store(_ result: PipelineOutput) {
-        if folderName == nil {
-            folderName = UUID().uuidString
-        }
-        guard let folderName, let folder = try? RunFiles.folder(named: folderName) else {
-            return
-        }
-        let encoder = JSONEncoder()
-        if let data = try? encoder.encode(marks) {
-            try? data.write(to: RunFiles.marks(in: folder))
-        }
-        if let data = try? encoder.encode(result.track) {
-            try? data.write(to: RunFiles.pose(in: folder))
-        }
-        let stored = StoredResult(
-            timing: result.timing,
-            quality: result.quality,
-            analysisVersion: result.analysisVersion,
-            standingHeight: result.standingHeight
-        )
-        if let data = try? encoder.encode(stored) {
-            try? data.write(to: RunFiles.result(in: folder))
-        }
+    private func attemptFolder() throws -> URL {
+        guard let folderName else { throw CocoaError(.fileNoSuchFile) }
+        return try RunFiles.folder(named: folderName)
     }
 
-    /// Deletes the files of a run that was never saved. A clip is tens of
-    /// megabytes, so discarded runs must not pile up on the phone.
-    private func removeRunFolder() {
-        if let folderName, !isSaved, let folder = try? RunFiles.folder(named: folderName) {
-            try? FileManager.default.removeItem(at: folder)
+    @discardableResult private func beginAttempt() throws -> URL {
+        guard let session, let calibration, let frozenGeometry, let frozenPNG else {
+            throw CocoaError(.fileNoSuchFile)
         }
+        let id = UUID()
+        let folder = try RunFiles.folder(named: id.uuidString)
+        captureChoice = PoseModelChoice.current
+        var entry = FieldTrial(id: id, sessionID: session.uuid, date: Date(), athlete: athlete?.name ?? "Guest",
+            conditions: conditions, profile: profile, laneWidth: laneWidth,
+            model: isDemo ? "synthetic-demo" : (captureChoice.modelID ?? captureChoice.rawValue),
+            analysis: AnalysisVersion.current, demo: isDemo)
+        entry.athleteCreatedAt = athlete?.createdAt
+        entry.deviceModel = session.deviceModel
+        entry.cue = RunContextText.stored(cue)
+        try FieldTrialStore.write(entry, name: "trial.json", in: folder)
+        trial = entry
+        folderName = id.uuidString
+        interrupted = false
+        try FieldTrialStore.write(marks, name: "marks.json", in: folder)
+        try FieldTrialStore.write(calibration, name: "calibration.json", in: folder)
+        try FieldTrialStore.write(frozenGeometry, name: "geometry.json", in: folder)
+        try frozenPNG.write(to: folder.appendingPathComponent("calibration-still.png"), options: .atomic)
+        return folder
+    }
+
+    private func store(_ result: PipelineOutput) throws {
+        let folder = try attemptFolder()
+        guard var entry = trial else { throw CocoaError(.fileNoSuchFile) }
+        try FieldTrialStore.write(result.track, name: "pose.json", in: folder)
+        let stored = StoredResult(timing: result.timing, quality: result.quality,
+            analysisVersion: result.analysisVersion, standingHeight: result.standingHeight)
+        try FieldTrialStore.write(stored, name: "result.json", in: folder)
+        entry.startPTS = result.timing.start.time
+        entry.crossings = result.timing.crossings ?? []
+        entry.peakMPS = result.timing.topSpeed?.speed
+        entry.flags = result.timing.flags.map(\.rawValue).sorted()
+        entry.state = .review
+        try FieldTrialStore.write(entry, name: "trial.json", in: folder)
+        trial = entry
+    }
+
+    func markSaved() throws {
+        guard var entry = trial else { throw CocoaError(.fileNoSuchFile) }
+        entry.state = .saved
+        entry.feel = feel
+        entry.coachNote = RunContextText.stored(runNote)
+        entry.cue = RunContextText.stored(cue)
+        try FieldTrialStore.write(entry, name: "trial.json", in: attemptFolder())
+        trial = entry
+        isSaved = true
+    }
+
+    private func endAttempt(_ state: FieldTrial.State, reason: String) {
+        guard var entry = trial else { return }
+        entry.state = state
+        entry.reason = reason
+        do {
+            try FieldTrialStore.write(entry, name: "trial.json", in: attemptFolder())
+            trial = entry
+        } catch { errorMessage = reason + " Could not update the field log. " + error.localizedDescription }
+    }
+
+    private func releaseAttempt() {
         folderName = nil
+        trial = nil
     }
 
     // MARK: - Demo
@@ -634,6 +705,7 @@ final class CaptureModel {
             progress = Double(step) / 8
         }
         do {
+            try beginAttempt()
             // The drawn athlete stands tall for a second and a half before
             // getting set, so the demo shows a height reading too.
             let result = try TimingPipeline.measure(
@@ -647,7 +719,7 @@ final class CaptureModel {
                 calibration: calibration
             )
             isSaved = false
-            store(result)
+            try store(result)
             output = result
             stage = .result
         } catch let error as TimingError {
@@ -659,6 +731,8 @@ final class CaptureModel {
 
     private static func message(for error: TimingError) -> String {
         switch error {
+        case .invalidTimeline:
+            return "Frame timestamps are invalid. Keep this clip for review and record another attempt."
         case .startNotFound:
             return "No start was found. The athlete needs to be still at the start mark for about a second before running."
         case .noUsableHip:
@@ -669,30 +743,11 @@ final class CaptureModel {
     }
 
     private func fail(_ message: String) {
-        errorMessage = keepFailedClip() ? message + " The clip was kept in Settings, Field Recording." : message
-        removeRunFolder()
+        errorMessage = message
+        endAttempt(.rejected, reason: message)
+        releaseAttempt()
         prepareForRun()
         stage = .run
-    }
-
-    /// A clip that could not be analysed is exactly the one worth looking at
-    /// later, so it moves to the field clips, where the Files app can reach
-    /// it, instead of being deleted.
-    private func keepFailedClip() -> Bool {
-        guard !isDemo, let folderName,
-              let folder = try? RunFiles.folder(named: folderName),
-              FileManager.default.fileExists(atPath: RunFiles.video(in: folder).path),
-              let destination = try? FieldClipStore.newFolder(profile: profile) else {
-            return false
-        }
-        do {
-            try FileManager.default.removeItem(at: destination)
-            try FileManager.default.moveItem(at: folder, to: destination)
-            self.folderName = nil
-            return true
-        } catch {
-            return false
-        }
     }
 
     private func prepareForRun() {
@@ -707,7 +762,7 @@ final class CaptureModel {
 
     /// Back to the run screen for another attempt in the same session.
     func runAgain() {
-        removeRunFolder()
+        releaseAttempt()
         feel = nil
         runNote = ""
         output = nil
@@ -729,8 +784,9 @@ final class CaptureModel {
         demoTask = nil
         if isRecording, !isDemo {
             camera.discardRecording()
+            endAttempt(.cancelled, reason: "Recording closed by coach.")
         }
-        removeRunFolder()
+        releaseAttempt()
         prepareForRun()
         output = nil
         clip = nil
@@ -756,6 +812,7 @@ final class CaptureModel {
             width: output.track.imageWidth,
             height: output.track.imageHeight
         )
+        if let trial { run.uuid = trial.id; run.date = trial.date }
         run.athlete = athlete
         run.session = session
         run.flagsRaw = output.timing.flags.map { $0.rawValue }.sorted()

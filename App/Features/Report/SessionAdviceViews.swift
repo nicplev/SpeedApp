@@ -5,16 +5,19 @@ extension Athlete {
     /// Reads a just-finished run against this athlete's saved runs: a best,
     /// level with the best, or a drop from today's best. Nil for most runs,
     /// and always for a run whose time is in doubt.
-    func sessionAdvice(time: Double, flags: Set<RunFlag>, date: Date, conditions: RunConditions) -> SessionAdvice? {
-        if flags.contains(where: { $0.affectsTiming }) {
+    func sessionAdvice(time: Double, flags: Set<RunFlag>, date: Date, conditions: RunConditions,
+                       analysis: String, pose: String, profile: String, excluding: UUID?) -> SessionAdvice? {
+        guard flags.isEmpty, !pose.hasPrefix("synthetic"),
+              let threshold = MeasuredAccuracy.current.smallestRealChange(of: "20 m time") else {
             return nil
         }
         return SessionRules.advise(
             time: time,
             on: date,
-            history: runs.compactMap { $0.timedRun },
+            history: runs.filter { $0.comparisonEligible && $0.uuid != excluding && $0.analysisVersion == analysis &&
+                $0.poseModelID == pose && $0.session?.profileRaw == profile }.compactMap { $0.timedRun },
             conditions: conditions,
-            smallestRealChange: MeasuredAccuracy.current.smallestRealChange(of: "20 m time")
+            smallestRealChange: threshold
         )
     }
 }

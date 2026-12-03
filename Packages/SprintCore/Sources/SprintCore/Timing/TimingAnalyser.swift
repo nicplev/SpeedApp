@@ -5,7 +5,9 @@ import Foundation
 public struct TimingConfiguration: Sendable, Hashable {
     /// Hip points below this pose confidence are bridged, not trusted.
     public var minimumConfidence: Double = 0.3
-    /// Zero-lag low-pass cutoff for hip position, in hertz. Draft.
+    /// Maximum supported interval between trusted hip observations, in seconds. Pilot threshold.
+    public var maximumObservationGap: Double = 0.040
+    /// Zero-lag low-pass cutoff for hip position, in hertz.
     public var cutoff: Double = 15
     public var hampelHalfWindow: Int = 3
     public var hampelSigmas: Double = 3
@@ -33,11 +35,16 @@ public struct TimingResult: Sendable, Hashable, Codable {
     public let samples: [HipSample]
     /// Frames per second measured from the timestamps.
     public let frameRate: Double
-    /// Frames where the hip was bridged because the pose model was unsure.
+    /// Frames without a trusted hip. Older analyses counted interpolated frames.
     public let bridgedFrames: Int
     /// Frames replaced by the outlier filter.
     public let outlierFrames: Int
     public let flags: Set<RunFlag>
+    /// Absent on recordings produced before evidence-aware timing.
+    public var crossings: [CrossingEvidence]?
+    public var courseSpeeds: [TopSpeed]?
+    public var longestObservationGap: Double?
+
 }
 
 extension TimingResult {
@@ -52,12 +59,13 @@ extension TimingResult {
             frameRate: frameRate,
             bridgedFrames: bridgedFrames,
             outlierFrames: outlierFrames,
-            flags: flags.union(extra)
+            flags: flags.union(extra), crossings: crossings, courseSpeeds: courseSpeeds, longestObservationGap: longestObservationGap
         )
     }
 }
 
 public enum TimingError: Error, Equatable, Sendable {
+    case invalidTimeline
     case tooFewFrames
     case noUsableHip
     case startNotFound
@@ -84,11 +92,9 @@ public enum TimingAnalyser {
         across: Double? = nil,
         configuration: TimingConfiguration = TimingConfiguration()
     ) throws -> TimingResult {
-        let observations = track.frames.compactMap { frame -> HipObservation? in
-            guard let hip = frame.hipCentre else {
-                return nil
-            }
-            return HipObservation(time: frame.time, pixel: hip.position, confidence: hip.confidence)
+        let observations = track.frames.map { frame in
+            let hip = frame.hipCentre
+            return HipObservation(time: frame.time, pixel: hip?.position ?? Point2D(x: 0, y: 0), confidence: hip?.confidence ?? -.infinity)
         }
         return try analyse(
             hip: observations,
@@ -109,44 +115,40 @@ public enum TimingAnalyser {
         }
         let times = observations.map { $0.time }
 
-        // 1. Pixels to metres. Frames the pose model was unsure about are
-        //    left empty and bridged from their neighbours.
-        let raw: [Double?] = observations.map { observation -> Double? in
-            guard observation.confidence >= configuration.minimumConfidence else {
-                return nil
-            }
-            return calibration.along(atPixelX: observation.pixel.x, across: across)
+        guard times.allSatisfy(\.isFinite), zip(times, times.dropFirst()).allSatisfy({ $0 < $1 }) else {
+            throw TimingError.invalidTimeline
         }
-        let bridged = raw.filter { $0 == nil }.count
-        guard let filled = bridge(raw, times: times) else {
-            throw TimingError.noUsableHip
-        }
-
-        // 2. Clean: outliers out, then a zero-lag low-pass.
-        let hampel = HampelFilter.apply(
-            filled,
-            halfWindow: configuration.hampelHalfWindow,
-            sigmas: configuration.hampelSigmas
-        )
         let timeline = FrameTimeline(timestamps: times)
-        let smooth = LowPassFilter.zeroLag(
-            hampel.values,
-            sampleRate: timeline.frameRate,
-            cutoff: configuration.cutoff
-        )
-        let samples = zip(times, smooth).map { HipSample(time: $0, along: $1) }
-
-        // 3. Start, splits, top speed.
-        guard let start = configuration.start.detect(in: samples) else {
-            throw TimingError.startNotFound
+        guard timeline.frameInterval > 0, timeline.frameInterval.isFinite else { throw TimingError.invalidTimeline }
+        let raw = observations.map { observation -> Double? in
+            guard observation.confidence >= configuration.minimumConfidence, observation.pixel.x.isFinite,
+                  let value = calibration.along(atPixelX: observation.pixel.x, across: across), value.isFinite else { return nil }
+            return value
         }
-        let running = Array(samples[start.index...])
-        let splits = SplitTimer.splits(in: running, startTime: start.time)
-        let topSpeed = Kinematics.topSpeed(in: running, window: configuration.topSpeedWindow)
-
-        // 4. Plausibility checks. A failed check flags the run; it never
-        //    silently changes a number.
+        let observed = ObservedTrack(raw, times: times, interval: timeline.frameInterval, config: configuration)
+        guard let initial = observed.sections.first, initial.count >= 3 else { throw TimingError.noUsableHip }
+        let initialSamples = initial.map(\.sample)
+        guard let start = configuration.start.detect(in: initialSamples),
+              start.time - initialSamples[0].time >= configuration.start.setWindow else { throw TimingError.startNotFound }
+        let samples = observed.sections.flatMap { $0.map(\.sample) }
+        let events = [0.0, 5, 10, 20].map { observed.crossing($0, from: start.time) }
+        func duration(to distance: Double) -> Double? {
+            events.first { $0.distance == distance }?.time.map { $0 - start.time }
+        }
+        let splits = SplitTimes(at5: duration(to: 5), at10: duration(to: 10), at20: duration(to: 20))
         var flags: Set<RunFlag> = []
+        let lastInCourse = events.last?.time ?? samples.last!.time
+        if (events.last?.time == nil && times.last! - samples.last!.time > configuration.maximumObservationGap)
+            || observed.sections.dropFirst().contains(where: { ($0.first?.sample.time ?? .infinity) <= lastInCourse })
+            || events.contains(where: { $0.status == .trackingGap }) {
+            flags.insert(.trackingGap)
+        }
+        var running = initialSamples.filter { $0.time >= start.time && $0.time < lastInCourse }
+        let complete = events.last?.time != nil && initialSamples.last!.time >= lastInCourse
+        if complete { running.append(HipSample(time: lastInCourse, along: 20)) }
+        let speeds = complete ? Kinematics.rollingSpeeds(in: running, window: configuration.topSpeedWindow) : []
+        let topSpeed = speeds.max { $0.speed < $1.speed }
+
         if let top = topSpeed, top.speed > configuration.maximumPlausibleSpeed {
             flags.insert(.implausibleSpeed)
         }
@@ -181,47 +183,10 @@ public enum TimingAnalyser {
             topSpeed: topSpeed,
             samples: samples,
             frameRate: timeline.frameRate,
-            bridgedFrames: bridged,
-            outlierFrames: hampel.replaced.count,
-            flags: flags
+            bridgedFrames: observed.missing,
+            outlierFrames: observed.outliers,
+            flags: flags, crossings: events, courseSpeeds: speeds, longestObservationGap: observed.longestGap
         )
     }
 
-    /// Fills empty samples by straight-line interpolation in time. Leading
-    /// and trailing gaps take the nearest known value. Returns nil when there
-    /// is nothing to interpolate from.
-    static func bridge(_ values: [Double?], times: [Double]) -> [Double]? {
-        let known = values.indices.filter { values[$0] != nil }
-        guard known.count >= 2, let firstKnown = known.first, let lastKnown = known.last else {
-            return nil
-        }
-        var out = [Double](repeating: 0, count: values.count)
-        var previous = firstKnown
-        var nextPosition = 0
-        for index in values.indices {
-            if let value = values[index] {
-                out[index] = value
-                previous = index
-                continue
-            }
-            if index < firstKnown {
-                out[index] = values[firstKnown] ?? 0
-                continue
-            }
-            if index > lastKnown {
-                out[index] = values[lastKnown] ?? 0
-                continue
-            }
-            while nextPosition < known.count, known[nextPosition] < index {
-                nextPosition += 1
-            }
-            let next = known[nextPosition]
-            let a = values[previous] ?? 0
-            let b = values[next] ?? 0
-            let span = times[next] - times[previous]
-            let fraction = span > 0 ? (times[index] - times[previous]) / span : 0
-            out[index] = a + fraction * (b - a)
-        }
-        return out
-    }
 }

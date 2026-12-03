@@ -104,6 +104,11 @@ public final class YOLOPoseEstimator: PoseEstimator, @unchecked Sendable {
                 guard let person else {
                     return PoseFrame(time: seconds, keypoints: [:])
                 }
+                if person.multiplePeople {
+                    var frame = PoseFrame(time: seconds, keypoints: [:])
+                    frame.multiplePeople = true
+                    return frame
+                }
                 return PoseFrame(
                     time: seconds,
                     keypoints: YOLOPoseDecoder.keypoints(of: person, layout: layout, letterbox: letterbox)

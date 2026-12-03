@@ -121,13 +121,7 @@ struct TimingTests {
         #expect(result.flags == [.singleLineCalibration])
     }
 
-    @Test("Low-confidence hip frames are bridged, not trusted")
-    func bridging() {
-        let values: [Double?] = [nil, 1, nil, nil, 4, nil]
-        let times: [Double] = [0, 1, 2, 3, 4, 5]
-        #expect(TimingAnalyser.bridge(values, times: times) == [1, 1, 2, 3, 4, 4])
-        #expect(TimingAnalyser.bridge([nil, 2, nil], times: [0, 1, 2]) == nil)
-    }
+
 }
 
 @Suite("Recording quality")

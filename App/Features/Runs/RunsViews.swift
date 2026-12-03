@@ -1,12 +1,17 @@
 import SprintCore
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Every saved run, newest first, whoever ran it. Guest runs live here and
 /// nowhere else.
 struct RunListView: View {
     @Query(sort: \Run.date, order: .reverse) private var runs: [Run]
     @Environment(\.modelContext) private var modelContext
+
+    @State private var exporting = false
+    @State private var csv = CSVFile("")
+    @State private var exportError: String?
 
     var body: some View {
         List {
@@ -50,6 +55,19 @@ struct RunListView: View {
             }
         }
         .navigationTitle("Runs")
+        .toolbar {
+            NavigationLink("Field trials") { FieldTrialsView() }
+            Button("Export saved history", systemImage: "square.and.arrow.up") {
+                csv = CSVFile(FieldTrialStore.historyCSV(runs))
+                exporting = true
+            }.disabled(runs.isEmpty)
+        }
+        .fileExporter(isPresented: $exporting, document: csv, contentType: .commaSeparatedText, defaultFilename: "sprint-saved-history") { outcome in
+            if case .failure(let error) = outcome { exportError = error.localizedDescription }
+        }
+        .alert("Export failed", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+            Button("OK") { exportError = nil }
+        } message: { Text(exportError ?? "") }
     }
 
     private func delete(at offsets: IndexSet) {
@@ -92,8 +110,7 @@ struct RunDetailView: View {
                 if let height = stored.standingHeight {
                     StandingHeightSection(
                         estimate: height,
-                        athlete: run.athlete,
-                        canUpdateProfile: !run.poseModelID.hasPrefix("synthetic")
+                        athlete: run.athlete
                     )
                 }
             } else {

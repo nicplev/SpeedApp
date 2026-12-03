@@ -33,7 +33,7 @@ enum IntensityReading: Hashable {
         switch self {
         case .rated(let intensity):
             if intensity.isNewBest {
-                return "New best, \(intensity.wholePercent)%"
+                return "\(intensity.wholePercent)% of recorded best"
             }
             return "\(intensity.band.title), \(intensity.wholePercent)%"
         case .noRecentBest, .flagged:
@@ -69,12 +69,12 @@ extension Athlete {
         flags: Set<RunFlag>,
         date: Date,
         conditions: RunConditions,
-        excluding: UUID? = nil
+        analysis: String, pose: String, profile: String?, excluding: UUID? = nil
     ) -> IntensityReading {
-        if flags.contains(where: { $0.affectsTiming }) {
+        if !flags.isEmpty || pose.isEmpty || pose.hasPrefix("synthetic") || analysis.isEmpty || profile == nil {
             return .flagged
         }
-        let history = runs.filter { $0.uuid != excluding }.compactMap { $0.timedRun }
+        let history = runs.filter { $0.uuid != excluding && $0.analysisVersion == analysis && $0.poseModelID == pose && $0.session?.profileRaw == profile && $0.comparisonEligible }.compactMap { $0.timedRun }
         if let intensity = Intensity.rate(time: time, on: date, against: history, conditions: conditions) {
             return .rated(intensity)
         }
@@ -83,6 +83,11 @@ extension Athlete {
 }
 
 extension Run {
+    var comparisonEligible: Bool {
+        split20 != nil && flagsRaw.isEmpty && !poseModelID.isEmpty && !poseModelID.hasPrefix("synthetic")
+            && !analysisVersion.isEmpty && session != nil
+    }
+
     var timedRun: TimedRun? {
         split20.map { time in
             TimedRun(
@@ -99,7 +104,7 @@ extension Run {
         guard let athlete, let time = split20 else {
             return nil
         }
-        return athlete.intensityReading(time: time, flags: flags, date: date, conditions: conditions, excluding: uuid)
+        return athlete.intensityReading(time: time, flags: flags, date: date, conditions: conditions, analysis: analysisVersion, pose: poseModelID, profile: session?.profileRaw, excluding: uuid)
     }
 }
 
@@ -110,7 +115,7 @@ struct IntensityRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            LabeledContent("Intensity", value: reading.summary)
+            LabeledContent("Relative 20 m speed", value: reading.summary)
             Text(reading.explanation)
                 .font(.caption)
                 .foregroundStyle(.secondary)

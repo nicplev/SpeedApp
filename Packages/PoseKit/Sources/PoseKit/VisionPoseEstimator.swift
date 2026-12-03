@@ -53,20 +53,15 @@ public struct VisionPoseEstimator: PoseEstimator {
         request.regionOfInterest = regionOfInterest
         let observations = try await request.perform(on: frame, orientation: nil)
 
-        // One athlete at a time: keep the person the model is most sure about.
-        var best: [HumanBodyPoseObservation.JointName: Joint] = [:]
-        var bestConfidence: Float = -1
-        for observation in observations {
-            let joints = observation.allJoints(in: nil)
-            let total = joints.values.reduce(Float(0)) { $0 + $1.confidence }
-            if total > bestConfidence {
-                bestConfidence = total
-                best = joints
-            }
+        guard observations.count == 1, let person = observations.first else {
+            var missing = PoseFrame(time: seconds, keypoints: [:])
+            missing.multiplePeople = observations.count > 1
+            return missing
         }
+        let joints = person.allJoints(in: nil)
 
         var points: [KeypointName: Keypoint] = [:]
-        for (name, joint) in best {
+        for (name, joint) in joints {
             guard let keypoint = Self.name(for: name), joint.confidence > 0 else {
                 continue
             }

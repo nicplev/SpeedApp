@@ -235,6 +235,11 @@ func runPose(_ clip: Clip, estimator: any PoseEstimator, calibration: LaneCalibr
 
 /// The markers beside a clip, fitted. Nil when there are none.
 func calibration(for clip: Clip, arguments: Arguments) throws -> LaneCalibration? {
+    let saved = clip.folder.appendingPathComponent("calibration.json")
+    if arguments.options["marks"] == nil, arguments.options["lane"] == nil,
+       FileManager.default.fileExists(atPath: saved.path) {
+        return try JSONDecoder().decode(LaneCalibration.self, from: Data(contentsOf: saved))
+    }
     let marksPath = arguments.options["marks"] ?? clip.folder.appendingPathComponent("marks.json").path
     guard let marksData = try? Data(contentsOf: URL(fileURLWithPath: marksPath)) else {
         return nil
@@ -366,7 +371,7 @@ func compare(_ clip: Clip, arguments: Arguments) async throws {
         line("20 m time difference", String(format: "%+.3f s", b - a))
     }
     print("")
-    print("A steady offset between the two is harmless: each model has its own idea of where the hip is, and timing is measured from movement. The spread is what matters.")
+    print("Inspect offset and spread. A spatial offset can change the instant the hip crosses a fixed station.")
     for estimator in estimators {
         line("Wrote", clip.folder.appendingPathComponent("pose-\(estimator.id).json").path)
     }
@@ -374,13 +379,9 @@ func compare(_ clip: Clip, arguments: Arguments) async throws {
 
 /// Start, splits and top speed, from a saved pose track when there is one.
 func time(_ clip: Clip, arguments: Arguments) async throws {
-    let marksPath = arguments.options["marks"] ?? clip.folder.appendingPathComponent("marks.json").path
-    guard let marksData = try? Data(contentsOf: URL(fileURLWithPath: marksPath)) else {
-        throw BenchError(description: "No markers at \(marksPath). Pass --marks, or put marks.json beside the clip.")
+    guard let calibration = try calibration(for: clip, arguments: arguments) else {
+        throw BenchError(description: "Provide calibration.json, marks.json or --marks.")
     }
-    let marks = try JSONDecoder().decode([CalibrationMark].self, from: marksData)
-    let laneWidth = try arguments.double("lane") ?? CalibrationLayout.trackLaneWidth
-    let calibration = try LaneCalibration.fit(marks: marks, laneWidth: laneWidth)
     let check = CalibrationCheck(calibration)
 
     let posePath = arguments.options["pose"] ?? clip.folder.appendingPathComponent("pose.json").path
@@ -390,20 +391,23 @@ func time(_ clip: Clip, arguments: Arguments) async throws {
         line("Pose track", "\(posePath) (\(track.estimatorID))")
     } else {
         print("No saved pose track; running the pose model.")
-        var forwarded: [String] = []
-        for key in ["model", "yolo"] {
-            if let value = arguments.options[key] {
-                forwarded += ["--" + key, value]
-            }
-        }
-        track = try await pose(clip, arguments: Arguments(forwarded))
+        let model = try estimator(named: arguments.options["model"] ?? "vision", arguments: arguments)
+        track = try await runPose(clip, estimator: model, calibration: calibration).track
         print("")
     }
 
+    let facts = clip.sidecar ?? [:]
+    var flags: Set<RunFlag> = []
+    if ["sensorDroppedFrames", "writerDroppedFrames", "timelineDroppedFrames"].contains(where: { (facts[$0] as? Int ?? 0) > 0 }) {
+        flags.insert(.framesDropped)
+    }
+    if let rate = facts["achievedFrameRate"] as? Double, rate < 119 { flags.insert(.belowMinimumFrameRate) }
+    if facts["lowLight"] as? Bool == true { flags.insert(.lowLight) }
     let output = try TimingPipeline.measure(
         track: track,
         keypoints: Set(track.frames.flatMap { $0.keypoints.keys }),
-        calibration: calibration
+        calibration: calibration, phoneMoved: facts["phoneMoved"] as? Bool ?? false,
+        repeatedFrames: facts["repeatedFrames"] as? Int ?? 0, captureFlags: flags
     )
     let timing = output.timing
     line("Calibration", "\(calibration.kind.rawValue), largest marker error \(String(format: "%.1f cm", check.maxResidual * 100))")
@@ -416,7 +420,7 @@ func time(_ clip: Clip, arguments: Arguments) async throws {
     line("10 to 20 m", format(timing.splits.segment10to20, "%.3f s"))
     line("20 m", format(timing.splits.at20, "%.3f s"))
     line("Top speed", format(timing.topSpeed?.speed, "%.2f m/s"))
-    line("Frames bridged", "\(timing.bridgedFrames)")
+    line("Missing hip frames", "\(timing.bridgedFrames)")
     line("Outlier frames", "\(timing.outlierFrames)")
     for flag in timing.flags.sorted(by: { $0.rawValue < $1.rawValue }) {
         line("Flag", flag.message)
@@ -431,7 +435,7 @@ sprintbench: run the app's analysis on a clip, on the Mac.
   sprintbench pose  <clip> [--model vision|yolo] [--out pose.json]
                                                    run a pose model, save the track
   sprintbench time  <clip> [--marks marks.json] [--pose pose.json] [--lane metres]
-  sprintbench compare <clip> [--marks marks.json]  Apple Vision and YOLO on the same clip
+  sprintbench angles <pose.json>                   projected knee and elbow flexion CSV\n  sprintbench compare <clip> [--marks marks.json]  Apple Vision and YOLO on the same clip
 
 <clip> is a video file, or a clip folder holding video.mov.
 YOLO needs a model file: --yolo <yolo…-pose.mlpackage>, or one in App/Resources.
@@ -446,6 +450,12 @@ do {
     let arguments = try Arguments(Array(raw.dropFirst()))
     guard let path = arguments.positional.first else {
         throw BenchError(description: "Which clip?")
+    }
+    if command == "angles" {
+        let data = try Data(contentsOf: URL(fileURLWithPath: path))
+        let track = try JSONDecoder().decode(PoseTrack.self, from: data)
+        print(ProjectedAngles.csv(track), terminator: "")
+        exit(0)
     }
     let clip = try Clip(path: path)
     switch command {

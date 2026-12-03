@@ -66,6 +66,7 @@ struct YOLOPoseTests {
             inputHeight: 640,
             minimumScore: 0.25
         ))
+        #expect(person.multiplePeople)
         #expect(abs(person.score - 0.9) < 1e-6)
         #expect(person.points.count == 17)
         #expect(person.points[11].x == 111)

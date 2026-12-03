@@ -1,5 +1,8 @@
 # Baseline
 
+For instrumented testing at 0, 5, 10 and 20 m, see the [four-station field protocol, exports and test commands](docs/FIELD-PILOT.md).
+
+
 Native iPhone app. A phone on a tripod records a 20 m acceleration, and the app times it and explains it. Everything runs and stays on the phone.
 
 Read `STATUS.md` first: it says what is built and how far each part has been checked. `docs/PLAN.md` is the build plan as it stands.

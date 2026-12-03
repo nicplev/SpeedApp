@@ -8,7 +8,7 @@ import SprintCore
 /// Version of the analysis as a whole. Stored with every run so a result from
 /// one version is never silently compared with a later one.
 public enum AnalysisVersion {
-    public static let current = "0.1.0-phase1"
+    public static let current = "0.2.0-field-pilot"
 }
 
 public struct PipelineOutput: Sendable {
@@ -49,7 +49,7 @@ public struct TimingPipeline: Sendable {
     /// How far around the hip the pose model looks, in metres each way.
     public var cropHalfSize = 1.4
     /// Below this hip confidence the athlete counts as lost and the model
-    /// looks at the whole frame again.
+    /// widens the crop around the last accepted hip.
     public var lostConfidence = 0.2
 
     public init(estimator: any PoseEstimator) {
@@ -106,42 +106,41 @@ public struct TimingPipeline: Sendable {
         // Until the athlete has been seen once, look where they set up. A
         // pose model shown the whole 24 m frame sees a very small athlete.
         let searchRegion = startZone(info.width, info.height) ?? fullFrame
-        var region = searchRegion
-        var everFound = false
-        var previousHip: Keypoint?
+        var lastHip: Keypoint?
+        var lastTime: Double?
+        var identityLost = false
 
         try await reader.forEachFrame { buffer, time in
-            let frame = try await estimator.estimate(in: buffer, region: region, at: time)
-            frames.append(frame)
-            if firstTime == nil {
-                firstTime = frame.time
-            }
-
-            // Follow the athlete: the next crop is centred where the hip is
-            // heading, so the model always sees the athlete at full resolution.
-            if let hip = frame.hipCentre, hip.confidence >= lostConfidence {
-                var centreX = hip.position.x
-                if let last = previousHip {
-                    centreX += hip.position.x - last.position.x
-                }
+            let seconds = CMTimeGetSeconds(time)
+            var region = searchRegion
+            var permittedTravel = Double.infinity
+            if let hip = lastHip, let lastTime {
+                let elapsed = seconds - lastTime
+                // Longer absences need manual identification of the athlete.
+                if elapsed > 0.4 { identityLost = true }
                 let scale = pixelsPerMetre(hip.position.x) ?? Double(info.width) / 24
-                let half = cropHalfSize * scale
-                region = CGRect(
-                    x: centreX - half,
-                    y: hip.position.y - half,
-                    width: 2 * half,
-                    height: 2 * half
-                ).intersection(fullFrame)
-                if region.isNull || region.isEmpty {
-                    region = fullFrame
-                }
-                previousHip = hip
-                everFound = true
-            } else {
-                // Lost mid-run: the athlete could be anywhere along the lane.
-                region = everFound ? fullFrame : searchRegion
-                previousHip = nil
+                let travel = configuration.maximumPlausibleSpeed * max(0, elapsed)
+                permittedTravel = (0.30 + travel) * scale
+                if let crop = AthleteRegion.around(centreX: hip.position.x, centreY: hip.position.y,
+                    halfSize: cropHalfSize + travel, pixelsPerMetre: scale,
+                    imageWidth: info.width, imageHeight: info.height) {
+                    region = crop
+                } else { identityLost = true }
             }
+            var frame = PoseFrame(time: seconds, keypoints: [:])
+            if !identityLost {
+                frame = try await estimator.estimate(in: buffer, region: region, at: time)
+                if frame.multiplePeople == true { identityLost = true }
+                if let hip = frame.hipCentre, hip.confidence >= max(lostConfidence, configuration.minimumConfidence) {
+                    let distance = lastHip.map { hypot(hip.position.x - $0.position.x, hip.position.y - $0.position.y) } ?? 0
+                    if distance <= permittedTravel && !identityLost {
+                        lastHip = hip
+                        lastTime = seconds
+                    } else { frame.keypoints = [:] }
+                }
+            }
+            frames.append(frame)
+            if firstTime == nil { firstTime = seconds }
 
             if let progress, let firstTime, info.duration > 0 {
                 progress(min(1, max(0, (frame.time - firstTime) / info.duration)))

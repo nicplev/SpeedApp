@@ -6,6 +6,108 @@
 	objectVersion = 77;
 	objects = {
 
+		5B0000000000000000000002 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "AppTests";
+			sourceTree = "<group>";
+		};
+
+		5B0000000000000000000003 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Packages/PoseKit/Tests/PoseKitTests";
+			sourceTree = "<group>";
+		};
+
+		5B0000000000000000000004 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Packages/AnalysisKit/Tests/AnalysisKitTests";
+			sourceTree = "<group>";
+		};
+
+		5B0000000000000000000005 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = FieldPilotTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+
+		5B0000000000000000000006 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A0000000000000000000005;
+			proxyType = 1;
+			remoteGlobalIDString = 5A0000000000000000000010;
+			remoteInfo = SprintApp;
+		};
+
+		5B0000000000000000000007 = {
+			isa = PBXTargetDependency;
+			target = 5A0000000000000000000010;
+			targetProxy = 5B0000000000000000000006;
+		};
+
+		5B0000000000000000000008 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		5B0000000000000000000009 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		5B000000000000000000000B = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nicplev.sprintanalysis.fieldtests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SprintApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SprintApp";
+			};
+			name = Debug;
+		};
+
+		5B000000000000000000000C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nicplev.sprintanalysis.fieldtests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SprintApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SprintApp";
+			};
+			name = Release;
+		};
+
+		5B000000000000000000000A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (5B000000000000000000000B, 5B000000000000000000000C, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+
+		5B0000000000000000000001 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5B000000000000000000000A;
+			buildPhases = (5B0000000000000000000008, 5B0000000000000000000009, );
+			buildRules = ();
+			dependencies = (5B0000000000000000000007, );
+			fileSystemSynchronizedGroups = (5B0000000000000000000002, 5B0000000000000000000003, 5B0000000000000000000004, );
+			name = FieldPilotTests;
+			productName = FieldPilotTests;
+			productReference = 5B0000000000000000000005;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+
 /* Begin PBXBuildFile section */
 		5A0000000000000000000031 /* SprintCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000041 /* SprintCore */; };
 		5A0000000000000000000032 /* PoseKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000042 /* PoseKit */; };
@@ -43,6 +145,9 @@
 		5A0000000000000000000003 = {
 			isa = PBXGroup;
 			children = (
+				5B0000000000000000000002,
+				5B0000000000000000000003,
+				5B0000000000000000000004,
 				5A0000000000000000000002 /* App */,
 				5A0000000000000000000004 /* Products */,
 			);
@@ -51,6 +156,7 @@
 		5A0000000000000000000004 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				5B0000000000000000000005,
 				5A0000000000000000000001 /* SprintApp.app */,
 			);
 			name = Products;
@@ -120,6 +226,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				5B0000000000000000000001,
 				5A0000000000000000000010 /* SprintApp */,
 			);
 		};

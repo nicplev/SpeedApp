@@ -32,6 +32,7 @@ public struct PoseFrame: Sendable, Hashable, Codable {
     /// Presentation time of the frame in seconds. Always taken from the
     /// frame's timestamp, never from a frame count.
     public var time: Double
+    public var multiplePeople: Bool?
     public var keypoints: [KeypointName: Keypoint]
 
     public init(time: Double, keypoints: [KeypointName: Keypoint]) {

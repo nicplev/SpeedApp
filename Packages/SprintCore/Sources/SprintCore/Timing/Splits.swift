@@ -86,10 +86,12 @@ public enum Kinematics {
     /// Fastest average hip speed over any `window` seconds. The brief sets
     /// the window at 0.1 s.
     public static func topSpeed(in samples: [HipSample], window: Double = 0.1) -> TopSpeed? {
-        guard samples.count >= 2, window > 0 else {
-            return nil
-        }
-        var best: TopSpeed?
+        rollingSpeeds(in: samples, window: window).max { $0.speed < $1.speed }
+    }
+
+    public static func rollingSpeeds(in samples: [HipSample], window: Double = 0.1) -> [TopSpeed] {
+        guard samples.count >= 2, window > 0 else { return [] }
+        var speeds: [TopSpeed] = []
         var j = 0
         for i in samples.indices {
             if j < i {
@@ -106,15 +108,13 @@ public enum Kinematics {
                 continue
             }
             let speed = (samples[j].along - samples[i].along) / elapsed
-            if speed > (best?.speed ?? -Double.infinity) {
-                best = TopSpeed(
+            speeds.append(TopSpeed(
                     speed: speed,
                     time: (samples[i].time + samples[j].time) / 2,
                     along: (samples[i].along + samples[j].along) / 2
-                )
-            }
+            ))
         }
-        return best
+        return speeds
     }
 
     /// Speed over consecutive windows, for the speed curve and for the
