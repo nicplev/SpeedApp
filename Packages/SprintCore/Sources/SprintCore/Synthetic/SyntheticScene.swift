@@ -124,22 +124,67 @@ public struct SyntheticScene: Sendable, Hashable {
         return (low + high) / 2
     }
 
+    /// The body points a perfect pose model would return for someone
+    /// standing tall, side-on to the camera, with both feet under the hips.
+    ///
+    /// Heights of the joints are fractions of standing height from Drillis
+    /// and Contini's body segment table. The nose sits the standing-height
+    /// rule's own allowance below the top of the head, so a reading of this
+    /// figure tests the geometry and nothing else.
+    public func standingFigure(
+        height: Double,
+        along: Double,
+        across: Double? = nil
+    ) -> [KeypointName: Keypoint] {
+        let across = across ?? laneWidth / 2
+        func at(_ up: Double) -> Keypoint {
+            Keypoint(position: project(along: along, across: across, up: up), confidence: 1)
+        }
+        let nose = at(height - StandingHeightEstimator().noseToCrown)
+        let shoulder = at(0.818 * height)
+        let hip = at(0.530 * height)
+        let knee = at(0.285 * height)
+        let ankle = at(0.039 * height)
+        return [
+            .nose: nose,
+            .leftShoulder: shoulder, .rightShoulder: shoulder,
+            .leftHip: hip, .rightHip: hip, .midHip: hip,
+            .leftKnee: knee, .rightKnee: knee,
+            .leftAnkle: ankle, .rightAnkle: ankle
+        ]
+    }
+
     /// The pose track a perfect pose model would return for the model sprint:
     /// the hip only, mid-lane, at a steady height. Enough for timing.
+    ///
+    /// With `standingHeight`, the athlete first stands tall at the set
+    /// position until `standingUntil` (the start of the run if nil), with
+    /// every body point of `standingFigure`. The hip stays where it was down
+    /// the lane, so the timing is the same with or without it.
     public func poseTrack(
         frameRate: Double = 240,
         duration: Double = 5,
         hipHeight: Double = 0.95,
         across: Double? = nil,
+        standingHeight: Double? = nil,
+        standingUntil: Double? = nil,
         estimatorID: String = "synthetic"
     ) -> PoseTrack {
         // Mid-lane unless told otherwise.
         let across = across ?? laneWidth / 2
+        let standingEnd = min(standingUntil ?? runStart, runStart)
         let count = max(0, Int((duration * frameRate).rounded()))
         var frames: [PoseFrame] = []
         frames.reserveCapacity(count)
         for index in 0..<count {
             let time = Double(index) / frameRate
+            if let standingHeight, time < standingEnd {
+                frames.append(PoseFrame(
+                    time: time,
+                    keypoints: standingFigure(height: standingHeight, along: setPosition, across: across)
+                ))
+                continue
+            }
             let hip = project(along: runPosition(at: time), across: across, up: hipHeight)
             frames.append(PoseFrame(
                 time: time,

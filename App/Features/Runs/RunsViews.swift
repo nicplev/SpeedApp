@@ -89,6 +89,13 @@ struct RunDetailView: View {
                     poseModelID: run.poseModelID,
                     intensity: run.intensityReading
                 )
+                if let height = stored.standingHeight {
+                    StandingHeightSection(
+                        estimate: height,
+                        athlete: run.athlete,
+                        canUpdateProfile: !run.poseModelID.hasPrefix("synthetic")
+                    )
+                }
             } else {
                 Section("Time") {
                     LabeledContent("20 m", value: Format.seconds(run.split20))

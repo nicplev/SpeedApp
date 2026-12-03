@@ -42,6 +42,16 @@ struct ResultView: View {
                     intensity: intensity(of: output.timing)
                 )
 
+                if let height = output.standingHeight {
+                    StandingHeightSection(
+                        estimate: height,
+                        athlete: model.athlete,
+                        canUpdateProfile: !model.isDemo
+                    )
+                } else if let athlete = model.athlete, athlete.heightM == nil, !model.isDemo {
+                    StandingHeightHint(name: athlete.name)
+                }
+
                 Section {
                     LabeledContent("Conditions", value: model.conditions.isEmpty ? "Not recorded" : model.conditions.summary)
                     RunFeedbackFields(cue: $model.cue, feel: $model.feel, note: $model.runNote)

@@ -16,12 +16,23 @@ public struct PipelineOutput: Sendable {
     public let timing: TimingResult
     public let quality: RunQuality
     public let analysisVersion: String
+    /// The athlete's height, if they stood tall and still before the run.
+    /// The capture screen may replace it with a reading from its live look,
+    /// which sees the athlete before the recording starts.
+    public var standingHeight: StandingHeightEstimate?
 
-    public init(track: PoseTrack, timing: TimingResult, quality: RunQuality, analysisVersion: String) {
+    public init(
+        track: PoseTrack,
+        timing: TimingResult,
+        quality: RunQuality,
+        analysisVersion: String,
+        standingHeight: StandingHeightEstimate? = nil
+    ) {
         self.track = track
         self.timing = timing
         self.quality = quality
         self.analysisVersion = analysisVersion
+        self.standingHeight = standingHeight
     }
 }
 
@@ -180,11 +191,20 @@ public struct TimingPipeline: Sendable {
         // with the result.
         timing = timing.adding(flags: quality.flags.union(captureFlags))
 
+        // Height, from any stretch before the start where the athlete stood
+        // tall. A clip that opens with the athlete already set has none.
+        let standingHeight = StandingHeightEstimator().estimate(
+            frames: track.frames,
+            calibration: calibration,
+            before: timing.start.time
+        )
+
         return PipelineOutput(
             track: track,
             timing: timing,
             quality: quality,
-            analysisVersion: AnalysisVersion.current
+            analysisVersion: AnalysisVersion.current,
+            standingHeight: standingHeight
         )
     }
 }

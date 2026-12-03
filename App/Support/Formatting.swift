@@ -30,6 +30,14 @@ enum Format {
         return String(format: "%.1f cm", metres * 100)
     }
 
+    /// A body height, to the whole centimetre.
+    static func height(_ metres: Double?) -> String {
+        guard let metres else {
+            return "–"
+        }
+        return String(format: "%.0f cm", metres * 100)
+    }
+
     static func percent(_ value: Double?) -> String {
         guard let value else {
             return "–"
