@@ -757,7 +757,7 @@ private struct ProcessingView: View {
                 .padding(.horizontal, 40)
             Text("Tracking the athlete on this iPhone")
                 .font(.headline)
-            Text("Nothing leaves the device.")
+            Text("Video and pose processing happens on this iPhone.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

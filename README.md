@@ -1,5 +1,7 @@
 # Baseline
 
+For frame-level limb review, athlete profiles and the proposed hosted AI pilot, see the [coach pilot guide](docs/COACH-PILOT.md).
+
 For instrumented testing at 0, 5, 10 and 20 m, see the [four-station field protocol, exports and test commands](docs/FIELD-PILOT.md).
 
 
