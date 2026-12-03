@@ -37,7 +37,9 @@ public struct FrameTimeline: Sendable, Hashable, Codable {
         var dropped = 0
         if interval > 0 {
             for gap in gaps where gap > 1.5 * interval {
-                dropped += Int((gap / interval).rounded()) - 1
+                let slots = (gap / interval).rounded()
+                guard slots < Double(Int.max - dropped) else { dropped = .max; break }
+                dropped += Int(slots) - 1
             }
         }
         frameInterval = interval

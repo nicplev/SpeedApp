@@ -3,6 +3,7 @@ import Foundation
 /// Problems that travel with a run and are shown on its report. A flagged run
 /// is never presented as precise.
 public enum RunFlag: String, Sendable, Codable, Hashable, CaseIterable {
+    case trackingGap
     case uncalibrated
     case singleLineCalibration
     case belowMinimumFrameRate
@@ -17,6 +18,8 @@ public enum RunFlag: String, Sendable, Codable, Hashable, CaseIterable {
     /// Sentence-case text for the report.
     public var message: String {
         switch self {
+        case .trackingGap:
+            return "The hip track has a gap. Review the athlete and crossing frames before comparing times."
         case .uncalibrated:
             return "Uncalibrated: times only, distances approximate."
         case .singleLineCalibration:

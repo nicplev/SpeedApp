@@ -45,7 +45,7 @@ private struct SetupForm: View {
                             model.beginWithLastCalibration()
                         }
                     } else {
-                        Label("The phone has moved since it was calibrated. Calibrate again.", systemImage: "exclamationmark.triangle")
+                        Label("The camera setup needs a fresh calibration.", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
                     }
                 } footer: {
@@ -83,7 +83,7 @@ private struct SetupForm: View {
                 Text("Capture profile")
             } footer: {
                 if !model.isDemo {
-                    Text("Detail is best for joint angles and the foot. Speed gives finer contact and flight times. Only the profiles this iPhone can record are listed.")
+                    Text("Detail records more pixels per metre. Speed records more frames per second. Only the profiles this iPhone can record are listed.")
                 }
             }
 
@@ -157,9 +157,11 @@ private struct CaptureFlow: View {
                     Button("Close", systemImage: "xmark") {
                         model.finish()
                     }
+                    .disabled(model.stage == .processing)
                 }
             }
         }
+        .interactiveDismissDisabled(model.stage == .processing)
         .orientation(isCameraStage ? OrientationLock.capture : .portrait)
         .onDisappear {
             if !model.isRecording {
@@ -354,7 +356,7 @@ struct CalibrateView: View {
                     model.acceptCalibration()
                 }
                 .buttonStyle(.glassProminent)
-                .disabled(model.calibration == nil)
+                .disabled(model.calibrationCheck?.verdict != .good)
             }
             .buttonStyle(.glass)
         }

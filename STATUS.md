@@ -1,5 +1,7 @@
 # Build status
 
+The field-pilot implementation and its current verification steps are in [the four-station field protocol](docs/FIELD-PILOT.md). The baseline below records the pre-pilot build.
+
 3 December 2026, second pass. Read `docs/PLAN.md` for what changed in the plan and what comes next.
 
 ## The one thing to know first

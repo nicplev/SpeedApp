@@ -95,11 +95,12 @@ public enum YOLOPoseError: Error, CustomStringConvertible, LocalizedError {
 enum YOLOPoseDecoder {
     struct Person: Equatable {
         var score: Double
+        var multiplePeople = false
         /// `x y confidence` per point, in input pixels.
         var points: [(x: Double, y: Double, confidence: Double)]
 
         static func == (lhs: Person, rhs: Person) -> Bool {
-            lhs.score == rhs.score
+            lhs.score == rhs.score && lhs.multiplePeople == rhs.multiplePeople
                 && lhs.points.count == rhs.points.count
                 && zip(lhs.points, rhs.points).allSatisfy { $0.x == $1.x && $0.y == $1.y && $0.confidence == $1.confidence }
         }
@@ -190,7 +191,24 @@ enum YOLOPoseDecoder {
                 confidence: min(1, max(0, value(best, field + 2)))
             ))
         }
-        return Person(score: bestScore, points: points)
+        // End-to-end rows are already suppressed. Classic exports can have
+        // many overlapping candidates for the same person.
+        func box(_ i: Int) -> CGRect {
+            let x = value(i, 0), y = value(i, 1), w = value(i, 2), h = value(i, 3)
+            if firstPoint == 6 { return CGRect(x: x, y: y, width: w-x, height: h-y) }
+            return CGRect(x: x-w/2, y: y-h/2, width: w, height: h)
+        }
+        let selected = box(best)
+        let ambiguous = (0..<count).contains { i in
+            guard i != best, value(i, 4) >= minimumScore else { return false }
+            if firstPoint == 6 { return true }
+            let other = box(i)
+            let overlap = selected.intersection(other)
+            let area = overlap.isNull ? 0 : overlap.width * overlap.height
+            let union = selected.width * selected.height + other.width * other.height - area
+            return union <= 0 || area / union < 0.5
+        }
+        return Person(score: bestScore, multiplePeople: ambiguous, points: points)
     }
 
     /// A decoded person as the app's own keypoints, in full-frame pixels.

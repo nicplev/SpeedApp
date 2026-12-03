@@ -1,4 +1,7 @@
+import CoreMedia
+import CoreVideo
 import Foundation
+import PoseKit
 import SprintCore
 import Testing
 @testable import AnalysisKit
@@ -133,5 +136,26 @@ struct ClipPipelineTests {
         let expected = scene.analyticCrossing(of: 20) - output.timing.start.time
         let measured = try #require(output.timing.splits.at20)
         #expect(abs(measured - expected) < 0.01)
+    }
+    @Test("An ambiguous second athlete cannot take over the measured track")
+    func ambiguityStopsTrack() async throws {
+        let url = Self.temporaryURL("ambiguous")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try await SyntheticClip.write(to: url, frameRate: 60, duration: 3)
+        let track = try await TimingPipeline(estimator: AmbiguousAtTwoSeconds()).track(clip: url)
+        #expect(track.frames.contains { $0.multiplePeople == true })
+        #expect(track.frames.contains { $0.time < 2 && $0.hipCentre != nil })
+        #expect(track.frames.filter { $0.time >= 2 }.allSatisfy { $0.hipCentre == nil })
+    }
+
+}
+
+private struct AmbiguousAtTwoSeconds: PoseEstimator {
+    let id = "ambiguous-fixture"
+    let keypoints: Set<KeypointName> = [.midHip]
+    func estimate(in frame: CVPixelBuffer, region: CGRect, at time: CMTime) async throws -> PoseFrame {
+        var result = try await DotPoseEstimator().estimate(in: frame, region: region, at: time)
+        if time.seconds >= 2 { result.multiplePeople = true }
+        return result
     }
 }
