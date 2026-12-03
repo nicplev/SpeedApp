@@ -1,5 +1,6 @@
 import Foundation
 import SprintCore
+import SwiftData
 import Testing
 @testable import SprintApp
 
@@ -99,7 +100,13 @@ func profileTransport() async throws {
 func firebaseSummaryShape() throws {
     let athlete = Athlete(name: "Fixture")
     athlete.notes = "private"
+    let container = try ModelContainer(for: Athlete.self, Run.self, TestSession.self,
+                                       configurations: ModelConfiguration(isStoredInMemoryOnly:true))
+    container.mainContext.insert(athlete)
     let identity = try PilotSummary.identity(for: athlete)
+    let other = ModelContext(container)
+    let reloaded = try #require(other.fetch(FetchDescriptor<Athlete>()).first)
+    #expect(try PilotSummary.identity(for: reloaded).id == identity.id)
     athlete.name = "Renamed"
     #expect(try PilotSummary.identity(for: athlete).id == identity.id)
     let run = Run(frameRate:240,width:1920,height:1080)

@@ -23,10 +23,12 @@ export function validSummary(body) {
   if (!fields(a,['id','name']) || !athleteKey(a.id) || !short(a.name,200) || !a.name.trim()) return false
   if (!('run' in body)) return true
   const r = body.run
-  if (!fields(r,['id','sessionID','capturedAt','movement','cameraFromZero','gateFromZero','peakMPS','model','analysis','flags','demo'])) return false
+  if (!fields(r,['id','sessionID','capturedAt','movement','cameraFromZero','cameraFlying','gateFromZero','peakMPS','model','analysis','flags','demo'])) return false
   return uuid(r.id) && (r.sessionID === undefined || uuid(r.sessionID)) &&
     short(r.capturedAt,32) && /^\d{4}-\d\d-\d\dT.*Z$/.test(r.capturedAt) && Number.isFinite(Date.parse(r.capturedAt)) &&
     splits(r.movement,false) && splits(r.cameraFromZero,true) && splits(r.gateFromZero,true) &&
+    (r.cameraFlying === undefined || (fields(r.cameraFlying,['fiveToTen','tenToTwenty']) &&
+      Object.values(r.cameraFlying).every(seconds))) &&
     (r.peakMPS === undefined || Number.isFinite(r.peakMPS) && r.peakMPS >= 0 && r.peakMPS <= 100) &&
     typeof r.demo === 'boolean' && short(r.model,150) && short(r.analysis,150) &&
     Array.isArray(r.flags) && r.flags.length <= 40 && r.flags.every(flag => short(flag,64))

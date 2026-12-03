@@ -16,12 +16,18 @@ struct PilotSummary: Encodable {
         var at20: Double?
     }
 
+    struct FlyingSplits: Encodable {
+        let fiveToTen: Double?
+        let tenToTwenty: Double?
+    }
+
     struct RunSummary: Encodable {
         let id: UUID
         let sessionID: UUID?
         let capturedAt: String
         let movement: Times
         let cameraFromZero: Times
+        let cameraFlying: FlyingSplits
         let gateFromZero: Times
         let peakMPS: Double?
         let model: String
@@ -37,6 +43,10 @@ struct PilotSummary: Encodable {
     // The identifier of a saved SwiftData row survives edits and relaunches.
     // Hash it so local store identifiers and paths stay on the device.
     @MainActor static func identity(for athlete: Athlete) throws -> Identity {
+        if let context = athlete.modelContext,
+           context.insertedModelsArray.contains(where: { $0.persistentModelID == athlete.persistentModelID }) {
+            try context.save()
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let bytes = try encoder.encode(athlete.persistentModelID)
@@ -62,6 +72,8 @@ struct PilotSummary: Encodable {
                           movement:Times(at5:run.split5,at10:run.split10,at20:run.split20),
                           cameraFromZero:Times(at5:trial?.interval(from:0,to:5),at10:trial?.interval(from:0,to:10),
                                                at20:trial?.interval(from:0,to:20)),
+                          cameraFlying:FlyingSplits(fiveToTen:trial?.interval(from:5,to:10),
+                                                    tenToTwenty:trial?.interval(from:10,to:20)),
                           gateFromZero:Times(at5:gates.at5,at10:gates.at10,at20:gates.at20),
                           peakMPS:run.topSpeed, model:run.poseModelID, analysis:run.analysisVersion,
                           flags:run.flagsRaw, demo:trial?.demo == true || run.poseModelID.hasPrefix("synthetic"))

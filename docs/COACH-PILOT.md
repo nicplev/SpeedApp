@@ -16,7 +16,7 @@ The dedicated project is [SpeedApp Pilot AU](https://console.firebase.google.com
 
 | Coach action | Firebase record | OpenAI input |
 | --- | --- | --- |
-| Save athlete and run summaries | Athlete name and a stable device-generated reference. Each saved run includes run and session references, capture time, movement-start splits, camera intervals from the 0 m plane, gate splits, peak speed, flags, model, analysis version and demo status. Missing stations stay empty. | None |
+| Save athlete and run summaries | Athlete name and a stable device-generated reference. Each saved run includes run and session references, capture time, movement-start splits, camera intervals from the 0 m plane, available 5–10 and 10–20 m camera intervals, gate splits, peak speed, flags, model, analysis version and demo status. Missing stations stay empty. | None |
 | Send and generate | Latest and median phase times, sample counts, available projected angles, model, checked selections and athlete/run references. | Numeric and enumerated evidence only. The Responses request uses structured outputs and `store: false`. |
 
 The two clock origins are explicit so gate comparisons use the matched camera crossing. Videos, raw landmarks, notes and date of birth stay on the phone. OpenAI processing location and provider retention depend on the OpenAI project settings. A Melbourne Firebase location establishes the Google hosting location only.
