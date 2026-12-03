@@ -9,7 +9,7 @@
     {
       "source": "Services/coach-profile",
       "codebase": "speedapp",
-      "runtime": "nodejs22",
+      "runtime": "nodejs24",
       "ignore": [
         "node_modules",
         ".git",

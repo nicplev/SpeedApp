@@ -14,20 +14,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
           cache-dependency-path: Services/coach-profile/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
       - run: npm ci --prefix Services/coach-profile
+      - name: Discover HTTPS functions using the deployed Firebase SDK
+        working-directory: Services/coach-profile
+        run: FUNCTIONS_MANIFEST_OUTPUT_PATH="$PWD/functions.yaml" node node_modules/firebase-functions/lib/bin/firebase-functions.js
       - name: Run Firestore and HTTP integration tests with fictional records
         run: |
           printf '%s\n' 'OPENAI_API_KEY=emulator-fixture' > Services/coach-profile/.secret.local
-          npx --yes firebase-tools@15.19.0 emulators:exec --project demo-speedapp --only firestore,functions 'node --test Services/coach-profile/*.test.mjs'
+          timeout --kill-after=10s 180s npx --yes firebase-tools@15.19.0 emulators:exec --project demo-speedapp --only firestore,functions 'node --test Services/coach-profile/*.test.mjs' || { code=$?; tail -100 firebase-debug.log firestore-debug.log; exit "$code"; }
         env:
           SPEEDAPP_FUNCTIONS_EMULATOR: http://127.0.0.1:5001/demo-speedapp/australia-southeast2
