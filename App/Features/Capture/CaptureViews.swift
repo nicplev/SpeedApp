@@ -213,7 +213,7 @@ struct CalibrateView: View {
                 ContentUnavailableView(
                     "Camera access is off",
                     systemImage: "video.slash",
-                    description: Text("Allow the camera for Sprint Analysis in Settings.")
+                    description: Text("Allow the camera for Baseline in Settings.")
                 )
             } else {
                 ContentUnavailableView(

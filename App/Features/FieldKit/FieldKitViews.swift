@@ -57,7 +57,7 @@ struct FieldKitView: View {
             } header: {
                 Text("Clips")
             } footer: {
-                Text("To copy clips to a Mac untouched, connect the iPhone and open it in Finder, or use the Files app: On My iPhone, Sprint Analysis, FieldClips. Copy the whole folder for each clip.")
+                Text("To copy clips to a Mac untouched, connect the iPhone and open it in Finder, or use the Files app: On My iPhone, Baseline, FieldClips. Copy the whole folder for each clip.")
             }
         }
         .navigationTitle("Field Recording")
@@ -123,7 +123,7 @@ private struct FieldRecorderView: View {
                 ContentUnavailableView(
                     "Camera access is off",
                     systemImage: "video.slash",
-                    description: Text("Allow the camera for Sprint Analysis in Settings.")
+                    description: Text("Allow the camera for Baseline in Settings.")
                 )
             }
         }
