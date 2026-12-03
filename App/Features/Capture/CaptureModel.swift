@@ -212,10 +212,13 @@ final class CaptureModel {
             calibrationStill = DemoScene.still()
             return
         }
+        let wasOpen = cameraIsOpen
         await openCamera()
-        // The first frames after the camera starts are still settling
-        // exposure and focus.
-        try? await Task.sleep(for: .milliseconds(600))
+        if !wasOpen {
+            // The first frames after the camera starts are still settling
+            // exposure and focus.
+            try? await Task.sleep(for: .milliseconds(600))
+        }
         var image = await camera.captureStill()
         if image == nil {
             image = await camera.captureStill()
@@ -224,6 +227,14 @@ final class CaptureModel {
         if image == nil, errorMessage == nil {
             errorMessage = "No picture arrived from the camera. Try again."
         }
+    }
+
+    /// Back to the live picture to aim again. The taps belonged to the old
+    /// picture, so they go with it.
+    func retakeStill() {
+        clearMarks()
+        calibrationStill = nil
+        errorMessage = nil
     }
 
     func addMark(atPixel pixel: CGPoint) {
